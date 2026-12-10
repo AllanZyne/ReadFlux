@@ -29,11 +29,19 @@ export type MinifluxSyncInterval = 0 | 30 | 60 | 120 | 240 | 480;
 export const DEFAULT_INCREMENTAL_SYNC_INTERVAL: MinifluxSyncInterval = 30;
 export const DEFAULT_FULL_SYNC_INTERVAL: MinifluxSyncInterval = 240;
 
+/** Days of unread entries Today shows, by publication day; 0 shows all of them. */
+export type TodayWindowDays = 0 | 3 | 7 | 14 | 30;
+export const TODAY_WINDOW_DAY_OPTIONS: readonly TodayWindowDays[] = [3, 7, 14, 30, 0];
+export const DEFAULT_TODAY_WINDOW_DAYS: TodayWindowDays = 7;
+
 export type ProfileSettings = {
   theme: ThemeName;
   language?: SupportedLanguage;
   showFeedArticleCount: boolean;
   markReadOnScroll: boolean;
+  todayWindowDays: TodayWindowDays;
+  /** Headers for Today's publication-time tiers. */
+  showTodayTimeTiers: boolean;
   imageLoadingPreferences: ImageLoadingPreferences;
   incrementalSyncIntervalMinutes: MinifluxSyncInterval;
   fullSyncIntervalMinutes: MinifluxSyncInterval;
@@ -146,6 +154,8 @@ export type RankingExposure = {
   bulkDismissedAt?: string;
   bulkDismissedEntryIds?: number[];
   seenEntryIds?: number[];
+  /** The category or feed Today was narrowed to; absent for all of Today and in older records. */
+  scope?: { kind: "category" | "feed"; id: number };
   remoteClientId?: string;
   remoteClientName?: string;
 };
@@ -1207,6 +1217,10 @@ export function normalizeProfileSettings(value?: unknown): ProfileSettings {
     ...(isSupportedLanguage(language) ? { language } : {}),
     showFeedArticleCount: stored?.showFeedArticleCount === true,
     markReadOnScroll: stored?.markReadOnScroll !== false,
+    todayWindowDays: (TODAY_WINDOW_DAY_OPTIONS as readonly unknown[]).includes(stored?.todayWindowDays)
+      ? stored!.todayWindowDays!
+      : DEFAULT_TODAY_WINDOW_DAYS,
+    showTodayTimeTiers: stored?.showTodayTimeTiers !== false,
     imageLoadingPreferences,
     incrementalSyncIntervalMinutes: normalizeMinifluxSyncInterval(
       stored?.incrementalSyncIntervalMinutes,

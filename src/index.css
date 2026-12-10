@@ -425,3 +425,26 @@ kbd{padding:2px 6px;border:1px solid #33423e;border-radius:4px;background:#1a252
 .articleChangeTip :is(p,del){display:-webkit-box;overflow:hidden;-webkit-line-clamp:6;-webkit-box-orient:vertical;margin:2px 0 0}
 .articleChangeTip del{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--change-removed)}
 .articleChangeTip del+del{margin-top:6px}
+/* Today: publication-time tier headers and per-feed bundles */
+.storyTier{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;padding:7px 14px;border-bottom:1px solid var(--line2);background:color-mix(in srgb,var(--panel2) 92%,transparent);backdrop-filter:blur(8px);color:var(--muted);font-size:11px;font-weight:600;letter-spacing:.04em}
+.storyBundle{padding:10px 10px 6px;border-bottom:1px solid var(--line2);background:color-mix(in srgb,var(--mint) 4%,transparent)}
+.storyBundle header{display:flex;align-items:center;gap:7px;margin:0 4px 4px;color:var(--muted);font-size:11px}
+.storyBundle header strong{color:var(--text);font-weight:600}
+.storyBundle header span:last-child{margin-left:auto;white-space:nowrap}
+.storyBundle .sourceIcon{width:14px;height:14px;border-radius:3px;font-size:7px}
+.storyBundle ul{margin:0;padding:0;list-style:none}
+.storyBundle li button{width:100%;display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:9px;align-items:center;min-height:32px;padding:5px 4px;border:0;border-radius:4px;background:transparent;color:var(--text);font-size:13px;line-height:1.4;text-align:left;cursor:pointer}
+.storyBundle li button>i{width:6px;height:6px;border-radius:50%;background:var(--mint)}
+.storyBundle li button.read>i{border:1px solid var(--muted);background:transparent}
+.storyBundle li button.read>span{color:var(--muted)}
+.storyBundle li button>span:not(.sr-only){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.storyBundle li button time{color:var(--muted);font-size:10px;white-space:nowrap}
+.storyBundle li button:hover{background:color-mix(in srgb,var(--mint) 8%,transparent)}
+.storyBundle li button.selected{background:var(--mint)}
+.storyBundle li button.selected>span,.storyBundle li button.selected>time{color:#fff}
+.storyBundle li button.selected>i{border-color:#fff;background:#fff}
+.storyBundleToggle{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 4px;border:0;border-radius:4px;background:transparent;color:var(--mint);font-size:12px;cursor:pointer}
+.storyBundleToggle:hover{background:color-mix(in srgb,var(--mint) 8%,transparent)}
+.storyBundleToggle.collapse{width:100%;min-height:38px;padding:0 14px;border-bottom:1px solid var(--line2);border-radius:0}
+.storyBundle li button:focus-visible,.storyBundleToggle:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+@media(max-width:700px){.storyBundle li button{min-height:40px}.storyBundleToggle{min-height:40px}}

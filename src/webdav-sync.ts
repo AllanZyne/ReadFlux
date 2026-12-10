@@ -322,7 +322,11 @@ export function validRankingExposure(value: unknown): value is RankingExposure {
     && (exposure.bulkDismissedEntryIds === undefined || (Array.isArray(exposure.bulkDismissedEntryIds)
       && exposure.bulkDismissedEntryIds.every(Number.isFinite)))
     && (exposure.seenEntryIds === undefined || (Array.isArray(exposure.seenEntryIds)
-      && exposure.seenEntryIds.every(Number.isFinite)));
+      && exposure.seenEntryIds.every(Number.isFinite)))
+    && (exposure.scope === undefined || (!!exposure.scope
+      && typeof exposure.scope === "object"
+      && (exposure.scope.kind === "category" || exposure.scope.kind === "feed")
+      && Number.isSafeInteger(exposure.scope.id)));
 }
 
 function validExposureMonthFile(value: unknown): value is ExposureMonthFile {

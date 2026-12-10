@@ -108,10 +108,14 @@ import {
   saveEntrySyncState,
   saveProfileSettings,
   saveWebDavConfig,
+  DEFAULT_TODAY_WINDOW_DAYS,
   ThemeName,
+  TODAY_WINDOW_DAY_OPTIONS,
+  TodayWindowDays,
   WebDavConfig,
   WebDavSyncInterval,
 } from "./readflux-client";
+import { layoutTodayList, TODAY_FEED_CAP, type TodayListRow } from "./today-layout";
 import { createRankingExposure, deriveInterestProfile, followedTopicTerms, isEngagedReadingEvent, RANKING_EXPOSURE_LIMIT, rankingAttribution, recommendationDiagnostics, recordBulkDismissal, recordSeenEntries, scoreRecommendation, selectedTopicTermsByEntry, selectedTopicTermsForEntry, sourceScoreForAffinity, BASE_SCORE, MAX_SOURCE_SCORE, MAX_TERM_SCORE, TERM_SCORE_SCALE, type RecommendationScoreBreakdown, type SourceAffinity, type SourceBaseline, type TopicAffinity } from "./recommendation";
 import { buildRecommendationExport, recommendationExportFileName, withActiveReadingEvent } from "./recommendation-export";
 import { articleTopicTerms, extractRecommendationCandidateTermsAsync, initializeChineseRecommendationTerms, normalizeRecommendationTerm, normalizeSelectedTopic, prioritizeFollowedTopicTerms } from "./recommendation-terms";
@@ -592,6 +596,7 @@ const StoryRow = memo(function StoryRow({
           : "feed.read";
   return <article
     data-entry-id={story.id}
+    data-seen-entry-id={story.id}
     role="button"
     tabIndex={0}
     className={`story ${selected ? "selected" : ""} ${story.status === "read" ? "read" : ""} ${updated ? "updated" : ""} ${story.starred ? "starred" : ""} ${readLater ? "later" : ""}`}
@@ -618,6 +623,62 @@ const StoryRow = memo(function StoryRow({
       <span className="sr-only">{t(statusKey)}</span>
     </div>
   </article>;
+});
+
+const NO_BUNDLES: ReadonlySet<string> = new Set();
+
+/**
+ * One feed's entries beyond Today's per-tier cap. It lists the first titles,
+ * which open like cards and count as seen; scrolling past it marks nothing read.
+ */
+const StoryBundle = memo(function StoryBundle({
+  row,
+  selectedId,
+  feedIcon,
+  todayClock,
+  timeZone,
+  locale,
+  onChoose,
+  onToggle,
+  t,
+}: {
+  row: Extract<TodayListRow<Story>, { kind: "bundle" }>;
+  selectedId: number | null;
+  feedIcon?: string;
+  todayClock: number;
+  timeZone: string;
+  locale: string;
+  onChoose: (story: Story) => void;
+  onToggle: (key: string) => void;
+  t: TFunction;
+}) {
+  const [first] = row.preview;
+  const unread = row.members.filter((story) => story.status === "unread").length;
+  // Enter and Space on its buttons must not reach the open-original and page shortcuts.
+  return <section className="storyBundle" onKeyDown={keepButtonKeysFromReader} aria-label={t("feed.bundleLabel", { source: first.source, count: row.total })}>
+    <header>
+      <SourceIcon src={feedIcon}>{first.mark}</SourceIcon>
+      <strong>{first.source}</strong>
+      <span>{t("feed.bundleMore", { count: row.total, unread })}</span>
+    </header>
+    <ul>{row.preview.map((story) => <li key={story.id}>
+      <button
+        type="button"
+        data-seen-entry-id={story.id}
+        className={`${story.status === "read" ? "read" : ""} ${selectedId === story.id ? "selected" : ""}`}
+        aria-current={selectedId === story.id ? "true" : undefined}
+        onClick={() => onChoose(story)}
+      >
+        <i aria-hidden="true" />
+        <span>{story.title}</span>
+        <time dateTime={story.published_at} title={formatZonedDateTime(story.published_at, timeZone)}>{formatStoryListDate(story.published_at, todayClock, timeZone, locale)}</time>
+        <span className="sr-only">{t(story.status === "unread" ? "feed.unread" : "feed.read")}</span>
+      </button>
+    </li>)}</ul>
+    {row.total > row.preview.length && <button type="button" className="storyBundleToggle" aria-expanded={false} onClick={() => onToggle(row.key)}>
+      <i className="bi bi-chevron-down" aria-hidden="true" />{t("feed.bundleExpand", { count: row.total })}
+    </button>}
+  </section>;
 });
 
 function captureTextSelection(root: HTMLElement, onTextSelection: (text: string, rect: DOMRect) => void) {
@@ -1443,6 +1504,20 @@ function SettingsDialog({
     );
   };
 
+  const setTodayWindowDays = async (todayWindowDays: TodayWindowDays) => {
+    await saveProfileChange(
+      (current) => ({ ...current, todayWindowDays, updatedAt: new Date().toISOString() }),
+      t("settings.todayWindowSaveFailed"),
+    );
+  };
+
+  const setShowTodayTimeTiers = async (showTodayTimeTiers: boolean) => {
+    await saveProfileChange(
+      (current) => ({ ...current, showTodayTimeTiers, updatedAt: new Date().toISOString() }),
+      t("settings.todayTimeTiersSaveFailed"),
+    );
+  };
+
   const setMinifluxSyncInterval = async (
     field: "incrementalSyncIntervalMinutes" | "fullSyncIntervalMinutes",
     interval: MinifluxSyncInterval,
@@ -1765,6 +1840,29 @@ function SettingsDialog({
                   checked={settings.markReadOnScroll}
                   disabled={profileSaving}
                   onChange={(event) => void setMarkReadOnScroll(event.target.checked)}
+                />
+                <i aria-hidden="true" />
+              </label>
+            </section>
+            <section>
+              <div className="settingTitle"><div><h3>{t("settings.todayWindow")}</h3><p>{t("settings.todayWindowHint")}</p></div></div>
+              <div className="settingsForm">
+                <label>
+                  <span>{t("settings.todayWindow")}</span>
+                  <select disabled={profileSaving} value={settings.todayWindowDays} onChange={(event) => void setTodayWindowDays(Number(event.target.value) as TodayWindowDays)}>
+                    {TODAY_WINDOW_DAY_OPTIONS.map((days) => <option key={days} value={days}>{days ? t("settings.todayWindowDays", { count: days }) : t("settings.todayWindowAll")}</option>)}
+                  </select>
+                </label>
+              </div>
+            </section>
+            <section>
+              <label className="settingToggle">
+                <span><strong>{t("settings.todayTimeTiers")}</strong><small>{t("settings.todayTimeTiersHint")}</small></span>
+                <input
+                  type="checkbox"
+                  checked={settings.showTodayTimeTiers}
+                  disabled={profileSaving}
+                  onChange={(event) => void setShowTodayTimeTiers(event.target.checked)}
                 />
                 <i aria-hidden="true" />
               </label>
@@ -2160,6 +2258,8 @@ export default function App() {
     theme: "day",
     showFeedArticleCount: false,
     markReadOnScroll: true,
+    todayWindowDays: DEFAULT_TODAY_WINDOW_DAYS,
+    showTodayTimeTiers: true,
     imageLoadingPreferences: {},
     incrementalSyncIntervalMinutes: DEFAULT_INCREMENTAL_SYNC_INTERVAL,
     fullSyncIntervalMinutes: DEFAULT_FULL_SYNC_INTERVAL,
@@ -3138,6 +3238,8 @@ export default function App() {
   const frozenVisibleOrder = useMemo(() => {
     const hasQuery = !!query.trim();
     const needle = hasQuery ? query.trim().toLowerCase() : "";
+    // The window applies when the list is captured; midnight does not rebuild it.
+    const todayWindow = { days: settings.todayWindowDays, now: todayClock, timeZone: activeTimeZone };
     const filtered = stories.filter((story) => {
       if (!hasQuery && !listReadSnapshot.has(story.id)) return false;
       const statusWhenListed = listReadSnapshot.get(story.id) ?? story.status;
@@ -3146,6 +3248,7 @@ export default function App() {
         mode,
         entryLabels,
         readLaterFeedIds,
+        todayWindow,
       )) return false;
       if (mode !== "updated" && hideRead && statusWhenListed === "read") return false;
       if (topic?.kind === "category" && story.categoryId !== topic.id) return false;
@@ -3174,7 +3277,7 @@ export default function App() {
     };
   // The snapshot and context deliberately define when list order is rebuilt.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTimeZone, hideRead, listOrderVersion, listReadSnapshot, mode, query, topic]);
+  }, [activeTimeZone, hideRead, listOrderVersion, listReadSnapshot, mode, query, topic, settings.todayWindowDays]);
 
   const visible = useMemo(() => {
     if (
@@ -3211,13 +3314,35 @@ export default function App() {
     ), 0),
     [entryLabels, visible],
   );
-  const renderedStories = useMemo(
-    () => visible.slice(0, renderedStoryCount),
-    [renderedStoryCount, visible],
+  // Bundles opened by the user; a rebuilt list starts with every bundle closed.
+  const [openBundles, setOpenBundles] = useState<{ order: number[]; keys: ReadonlySet<string> }>({ order: [], keys: new Set() });
+  const expandedBundles = openBundles.order === frozenVisibleOrder.ids ? openBundles.keys : NO_BUNDLES;
+  const toggleBundle = useCallback((key: string) => {
+    setOpenBundles((current) => {
+      const keys = new Set(current.order === frozenVisibleOrder.ids ? current.keys : []);
+      if (keys.has(key)) keys.delete(key);
+      else keys.add(key);
+      return { order: frozenVisibleOrder.ids, keys };
+    });
+  }, [frozenVisibleOrder.ids]);
+  const listLayout = useMemo(() => {
+    const today = mode === "today" && !query.trim();
+    return layoutTodayList(visible, {
+      bucketOf: (story) => frozenVisibleOrder.timeBuckets?.get(story.id) ?? 0,
+      // A single feed is the user's own choice of source, so it is not capped.
+      feedCap: today && topic?.kind !== "feed" ? TODAY_FEED_CAP : null,
+      showTiers: today && settings.showTodayTimeTiers,
+      expanded: expandedBundles,
+      reveal: selectedId,
+    });
+  }, [expandedBundles, frozenVisibleOrder.timeBuckets, mode, query, selectedId, settings.showTodayTimeTiers, topic, visible]);
+  const renderedRows = useMemo(
+    () => listLayout.rows.slice(0, renderedStoryCount),
+    [listLayout.rows, renderedStoryCount],
   );
   const revealMoreStories = useCallback(() => {
-    setRenderedStoryCount((current) => nextStoryRenderCount(current, visible.length));
-  }, [visible.length]);
+    setRenderedStoryCount((current) => nextStoryRenderCount(current, listLayout.rows.length));
+  }, [listLayout.rows.length]);
 
   const markEntriesReadFromScroll = useCallback(async (candidateIds: number[]) => {
     if (!config) return;
@@ -3330,7 +3455,7 @@ export default function App() {
     };
     const observer = new IntersectionObserver((records) => {
       records.forEach((record) => {
-        const id = Number((record.target as HTMLElement).dataset.entryId);
+        const id = Number((record.target as HTMLElement).dataset.seenEntryId);
         if (!Number.isSafeInteger(id)) return;
         // isIntersecting stays true below the threshold; only the ratio says the row is half visible.
         if (record.isIntersecting && record.intersectionRatio >= SEEN_VISIBLE_RATIO) {
@@ -3346,14 +3471,15 @@ export default function App() {
       if (document.visibilityState === "visible") qualifying.forEach(startDwell);
       else [...dwellTimers.keys()].forEach(stopDwell);
     };
-    list.querySelectorAll<HTMLElement>(".story[data-entry-id]").forEach((row) => observer.observe(row));
+    // Cards and bundle titles; titles left in a closed bundle are not on screen.
+    list.querySelectorAll<HTMLElement>("[data-seen-entry-id]").forEach((row) => observer.observe(row));
     document.addEventListener("visibilitychange", visibilityChange);
     return () => {
       observer.disconnect();
       document.removeEventListener("visibilitychange", visibilityChange);
       [...dwellTimers.keys()].forEach(stopDwell);
     };
-  }, [flushSeenEntries, renderedStories]);
+  }, [flushSeenEntries, renderedRows]);
 
   useEffect(() => {
     const flushWhenHidden = () => {
@@ -3377,6 +3503,7 @@ export default function App() {
         id: crypto.randomUUID(),
         createdAt: new Date().toISOString(),
         candidateCount: visible.length,
+        scope: topic,
         candidates: visible.slice(0, RANKING_EXPOSURE_LIMIT).map((story) => ({
           entryId: story.id,
           feedId: story.feed_id,
@@ -3393,7 +3520,7 @@ export default function App() {
     } else {
       latestExposure.current = null;
     }
-  }, [visible, frozenVisibleOrder, mode, query, entryLabels, flushSeenEntries, scheduleWebDavUpload]);
+  }, [visible, frozenVisibleOrder, mode, query, topic, entryLabels, flushSeenEntries, scheduleWebDavUpload]);
 
   useEffect(() => { visibleEmptyRef.current = !visible.length; }, [visible]);
 
@@ -3759,15 +3886,17 @@ export default function App() {
     }
   }, [route, stories, selectedId, mobileView, choose, commitActiveEvent, persistActive]);
 
+  // List keys follow the screen: cards and bundle titles, skipping what a closed bundle hides.
   const move = useCallback((delta: number) => {
-    if (!visible.length) return;
-    const current = visible.findIndex((story) => story.id === selectedId);
-    const nextIndex = Math.max(0, Math.min(visible.length - 1, Math.max(0, current) + delta));
-    if (nextIndex >= renderedStoryCount) {
-      setRenderedStoryCount((count) => nextStoryRenderCount(count, visible.length));
+    const { order, rowOf, rows } = listLayout;
+    if (!order.length) return;
+    const current = order.findIndex((story) => story.id === selectedId);
+    const next = order[Math.max(0, Math.min(order.length - 1, Math.max(0, current) + delta))];
+    if ((rowOf.get(next.id) ?? 0) >= renderedStoryCount) {
+      setRenderedStoryCount((count) => nextStoryRenderCount(count, rows.length));
     }
-    choose(visible[nextIndex]);
-  }, [visible, selectedId, choose, renderedStoryCount]);
+    choose(next);
+  }, [listLayout, selectedId, choose, renderedStoryCount]);
   const openStory = useCallback((story: Story) => {
     choose(story);
     setMobileView("reader");
@@ -4122,8 +4251,9 @@ export default function App() {
       if (event.key.toLowerCase() === "j" || event.key === "ArrowDown") move(1);
       if (event.key.toLowerCase() === "k" || event.key === "ArrowUp") move(-1);
       if (event.key.toLowerCase() === "n") {
-        const current = visible.findIndex((story) => story.id === selectedId);
-        const nextUnread = [...visible.slice(current + 1), ...visible.slice(0, current + 1)].find((story) => story.status === "unread");
+        const { order } = listLayout;
+        const current = order.findIndex((story) => story.id === selectedId);
+        const nextUnread = [...order.slice(current + 1), ...order.slice(0, current + 1)].find((story) => story.status === "unread");
         if (nextUnread) choose(nextUnread);
       }
       if (!selected || !config) return;
@@ -4143,7 +4273,7 @@ export default function App() {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config, move, selected, entries, visible, selectedId, choose, toggleRead, markAllReadOpen, requestMarkVisibleRead, settingsOpen, topicSelection, linkMenu, resumeReaderAttention]);
+  }, [config, move, selected, entries, listLayout, selectedId, choose, toggleRead, markAllReadOpen, requestMarkVisibleRead, settingsOpen, topicSelection, linkMenu, resumeReaderAttention]);
 
   /**
    * Hashtag clicks toggle the topic's global follow state. `addToCandidates` is
@@ -4205,6 +4335,11 @@ export default function App() {
     // The Read later feed is reached through its smart feed, and so is a category holding only it.
     return categoryFeeds.length && !sourceFeeds.length ? [] : [{ ...category, feeds: sourceFeeds }];
   }), [categories, feeds, readLaterFeedIds]);
+  // Counts follow the clock, while the captured list keeps the window it was built with.
+  const todayWindow = useMemo(
+    () => ({ days: settings.todayWindowDays, now: todayClock, timeZone: activeTimeZone }),
+    [activeTimeZone, settings.todayWindowDays, todayClock],
+  );
   const countByFeed = useMemo(() => {
     const counts = new Map<number, number>();
     entries.forEach((entry) => {
@@ -4215,12 +4350,13 @@ export default function App() {
         mode,
         sourceSnapshot.labels,
         readLaterFeedIds,
+        todayWindow,
       )) return;
       if (mode !== "updated" && hideRead && statusWhenCaptured !== "unread") return;
       counts.set(entry.feed_id, (counts.get(entry.feed_id) ?? 0) + 1);
     });
     return counts;
-  }, [entries, hideRead, mode, readLaterFeedIds, sourceSnapshot]);
+  }, [entries, hideRead, mode, readLaterFeedIds, sourceSnapshot, todayWindow]);
   const visibleCategorySources = useMemo(() => categorySources.flatMap((category) => {
     const visibleFeeds = category.feeds.filter((feed) =>
       (countByFeed.get(feed.id) ?? 0) > 0
@@ -4257,8 +4393,8 @@ export default function App() {
     }
   };
   const { unreadCount, todayCount, todayUnreadCount, allCount, updatedCount, savedCount, laterCount } = useMemo(
-    () => countSmartFeedEntries(entries, entryLabels, readLaterFeedIds),
-    [entries, entryLabels, readLaterFeedIds],
+    () => countSmartFeedEntries(entries, entryLabels, readLaterFeedIds, todayWindow),
+    [entries, entryLabels, readLaterFeedIds, todayWindow],
   );
   const navCounts = useMemo(() => ({
     today: hideReadByMode.today ? todayUnreadCount : todayCount,
@@ -4411,19 +4547,47 @@ export default function App() {
           </>}
           <div className="storyList" ref={storyListRef} onScroll={handleStoryListScroll}>
             {pendingNew > 0 && <button className="newArticlesPill" onClick={refreshList}>{t("feed.newArticles", { count: pendingNew })}</button>}
-            {visible.length ? <>{renderedStories.map((story) => <StoryRow
-              key={story.id}
-              story={story}
-              selected={selected?.id === story.id}
-              updated={story.status === "read" && hasEntryLabel(entryLabels, story.id, "updated")}
-              readLater={hasEntryLabel(entryLabels, story.id, "later")}
-              feedIcon={storyIcon(story.feed_id)}
-              todayClock={todayClock}
-              timeZone={activeTimeZone}
-              locale={i18n.resolvedLanguage ?? "en"}
-              onChoose={openStory}
-              t={t}
-            />)}{renderedStories.length < visible.length && <button className="storyListMore" type="button" onClick={revealMoreStories}>{t("feed.showMore", { count: Math.min(STORY_RENDER_BATCH_SIZE, visible.length - renderedStories.length) })}</button>}</> : null}
+            {visible.length ? <>{renderedRows.map((row) => {
+              if (row.kind === "tier") {
+                return <h3 key={row.key} className="storyTier">
+                  <span>{t(SMART_FEED_TIER_LABELS[row.bucket] ?? SMART_FEED_TIER_LABELS[5])}</span>
+                  <span>{t("feed.tierCount", { count: row.count })}</span>
+                </h3>;
+              }
+              if (row.kind === "bundle") {
+                return <StoryBundle
+                  key={row.key}
+                  row={row}
+                  selectedId={selected?.id ?? null}
+                  feedIcon={storyIcon(row.feedId)}
+                  todayClock={todayClock}
+                  timeZone={activeTimeZone}
+                  locale={i18n.resolvedLanguage ?? "en"}
+                  onChoose={openStory}
+                  onToggle={toggleBundle}
+                  t={t}
+                />;
+              }
+              if (row.kind === "collapse") {
+                return <button key={row.key} type="button" className="storyBundleToggle collapse" aria-expanded onKeyDown={keepButtonKeysFromReader} onClick={() => toggleBundle(row.bundleKey)}>
+                  <i className="bi bi-chevron-up" aria-hidden="true" />{t("feed.bundleCollapse", { count: row.total })}
+                </button>;
+              }
+              const { story } = row;
+              return <StoryRow
+                key={row.key}
+                story={story}
+                selected={selected?.id === story.id}
+                updated={story.status === "read" && hasEntryLabel(entryLabels, story.id, "updated")}
+                readLater={hasEntryLabel(entryLabels, story.id, "later")}
+                feedIcon={storyIcon(story.feed_id)}
+                todayClock={todayClock}
+                timeZone={activeTimeZone}
+                locale={i18n.resolvedLanguage ?? "en"}
+                onChoose={openStory}
+                t={t}
+              />;
+            })}{renderedRows.length < listLayout.rows.length && <button className="storyListMore" type="button" onClick={revealMoreStories}>{t("feed.showMore", { count: Math.min(STORY_RENDER_BATCH_SIZE, listLayout.rows.length - renderedRows.length) })}</button>}</> : null}
           </div>
           {!visible.length && (loading && !entries.length
             ? <div className="empty storyListState"><b className="loadingMark">↻</b><h2>{t("feed.syncing")}</h2><p>{t("feed.syncingHint")}</p></div>

@@ -522,6 +522,8 @@ export function createRankingExposure(input: {
   candidateCount: number;
   candidates: RankingCandidate[];
   limit?: number;
+  /** The category or feed Today is narrowed to, if any. */
+  scope?: RankingExposure["scope"] | null;
 }): RankingExposure {
   const candidates = input.candidates.slice(0, input.limit ?? RANKING_EXPOSURE_LIMIT);
   return {
@@ -532,6 +534,7 @@ export function createRankingExposure(input: {
     surface: "today",
     candidateCount: input.candidateCount,
     displayedCount: candidates.length,
+    ...(input.scope ? { scope: { kind: input.scope.kind, id: input.scope.id } } : {}),
     items: candidates.map((candidate, index) => ({
       entryId: candidate.entryId,
       ...(candidate.feedId !== undefined ? { feedId: candidate.feedId } : {}),

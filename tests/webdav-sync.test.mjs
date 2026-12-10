@@ -100,6 +100,13 @@ test("ranking exposures stay readable with and without optional feed metadata", 
   assert.equal(syncModule.validRankingExposure(exposure([{ ...item, publishedAt: 1 }])), false);
   assert.doesNotThrow(() => syncModule.validRankingExposure(exposure([null])));
   assert.equal(syncModule.validRankingExposure(exposure([null])), false);
+  const scoped = (scope) => ({ ...exposure([item]), scope });
+  assert.equal(syncModule.validRankingExposure(scoped({ kind: "feed", id: 3 })), true);
+  assert.equal(syncModule.validRankingExposure(scoped({ kind: "category", id: 2 })), true);
+  assert.equal(syncModule.validRankingExposure(scoped({ kind: "topic", id: 2 })), false);
+  assert.equal(syncModule.validRankingExposure(scoped({ kind: "feed", id: "3" })), false);
+  assert.doesNotThrow(() => syncModule.validRankingExposure(scoped(null)));
+  assert.equal(syncModule.validRankingExposure(scoped(null)), false);
 });
 
 test("WebDAV settings support the agreed automatic intervals and manual sync", () => {

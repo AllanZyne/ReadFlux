@@ -8,8 +8,11 @@ The complete synced history remains available in **All**.
 ## Features
 
 - NetNewsWire-inspired three-column reading interface
-- **Today** contains unread articles and previously read articles with new
-  updates, ordered by time period, unread status, and local recommendations
+- **Today** contains unread articles from the last 7 days (adjustable in
+  Settings) and previously read articles with new updates, ordered by time
+  period, unread status, and local recommendations. Time headers mark each
+  period, and a feed's articles beyond its first three in a period collapse
+  into one card that lists their titles
 - **All** contains the complete synced history in reverse publication order
 - **Updated** tracks previously read articles whose content changed since they
   were last opened. Opening one lightly marks what changed since you read it;
@@ -189,8 +192,9 @@ current score breakdown. It never includes full article content or Miniflux and
 WebDAV credentials. When WebDAV is configured, the tab shows its sync status and
 disables export while a sync is running.
 
-Each **Today** list also records its top 100 articles and which of them you
-saw.
+Each **Today** list also records its top 100 articles, which of them you
+saw, and the category or feed you narrowed it to. Titles listed in a collapsed
+card count as seen; the articles it hides do not.
 
 Candidate topics appear as hashtags after the article's byline. Topics you
 already follow are highlighted; click a hashtag to follow it, or click a
