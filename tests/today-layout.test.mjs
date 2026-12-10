@@ -40,6 +40,11 @@ test("an expanded bundle, or one hiding the selected entry, shows cards and a co
   assert.deepEqual(kinds(layout(stories, { reveal: 7 }).rows), kinds(expanded.rows), "a hidden selection opens its bundle");
   assert.deepEqual(kinds(layout(stories, { reveal: 4 }).rows), ["s1", "s2", "b10:5"], "a listed title keeps the bundle closed");
   assert.deepEqual(kinds(layout(stories, { reveal: 1 }).rows), ["s1", "s2", "b10:5"]);
+  assert.deepEqual(
+    kinds(layout(stories, { reveal: 7, expanded: new Set(["bundle:0:10"]), collapsed: new Set(["bundle:0:10"]) }).rows),
+    ["s1", "s2", "b10:5"],
+    "a bundle the user closed stays closed even while it hides the selection",
+  );
 });
 
 test("a large backlog from one feed lays out in linear time", () => {

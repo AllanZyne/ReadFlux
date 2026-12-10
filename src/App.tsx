@@ -3321,17 +3321,28 @@ export default function App() {
     ), 0),
     [entryLabels, visible],
   );
-  // Bundles opened by the user; a rebuilt list starts with every bundle closed.
-  const [openBundles, setOpenBundles] = useState<{ order: number[]; keys: ReadonlySet<string> }>({ order: [], keys: new Set() });
-  const expandedBundles = openBundles.order === frozenVisibleOrder.ids ? openBundles.keys : NO_BUNDLES;
-  const toggleBundle = useCallback((key: string) => {
-    setOpenBundles((current) => {
-      const keys = new Set(current.order === frozenVisibleOrder.ids ? current.keys : []);
-      if (keys.has(key)) keys.delete(key);
-      else keys.add(key);
-      return { order: frozenVisibleOrder.ids, keys };
+  // Bundles the user opened or closed; a rebuilt list starts with every bundle closed.
+  const [bundleChoices, setBundleChoices] = useState<{ order: number[]; open: ReadonlySet<string>; closed: ReadonlySet<string> }>({ order: [], open: NO_BUNDLES, closed: NO_BUNDLES });
+  const currentBundleChoices = bundleChoices.order === frozenVisibleOrder.ids ? bundleChoices : null;
+  const expandedBundles = currentBundleChoices?.open ?? NO_BUNDLES;
+  const collapsedBundles = currentBundleChoices?.closed ?? NO_BUNDLES;
+  const setBundleOpen = useCallback((key: string, open: boolean) => {
+    setBundleChoices((current) => {
+      const same = current.order === frozenVisibleOrder.ids;
+      const opened = new Set(same ? current.open : []);
+      const closed = new Set(same ? current.closed : []);
+      // Closing wins over the selection that would otherwise keep a bundle open.
+      if (open) {
+        opened.add(key);
+        closed.delete(key);
+      } else {
+        opened.delete(key);
+        closed.add(key);
+      }
+      return { order: frozenVisibleOrder.ids, open: opened, closed };
     });
   }, [frozenVisibleOrder.ids]);
+  const expandBundle = useCallback((key: string) => setBundleOpen(key, true), [setBundleOpen]);
   const listLayout = useMemo(() => {
     const today = mode === "today" && !query.trim();
     return layoutTodayList(visible, {
@@ -3340,9 +3351,10 @@ export default function App() {
       feedCap: today && topic?.kind !== "feed" ? TODAY_FEED_CAP : null,
       showTiers: today && settings.showTodayTimeTiers,
       expanded: expandedBundles,
+      collapsed: collapsedBundles,
       reveal: selectedId,
     });
-  }, [expandedBundles, frozenVisibleOrder.timeBuckets, mode, query, selectedId, settings.showTodayTimeTiers, topic, visible]);
+  }, [collapsedBundles, expandedBundles, frozenVisibleOrder.timeBuckets, mode, query, selectedId, settings.showTodayTimeTiers, topic, visible]);
   // Always render through the selected entry, which a revealed bundle can place far down the list.
   const selectedRow = selectedId === null ? undefined : listLayout.rowOf.get(selectedId);
   const renderedRowCount = Math.max(renderedStoryCount, selectedRow === undefined ? 0 : selectedRow + 1);
@@ -4571,12 +4583,12 @@ export default function App() {
                   timeZone={activeTimeZone}
                   locale={i18n.resolvedLanguage ?? "en"}
                   onChoose={openStory}
-                  onToggle={toggleBundle}
+                  onToggle={expandBundle}
                   t={t}
                 />;
               }
               if (row.kind === "collapse") {
-                return <button key={row.key} type="button" className="storyBundleToggle collapse" aria-expanded onKeyDown={keepButtonKeysFromReader} onClick={() => toggleBundle(row.bundleKey)}>
+                return <button key={row.key} type="button" className="storyBundleToggle collapse" aria-expanded onKeyDown={keepButtonKeysFromReader} onClick={() => setBundleOpen(row.bundleKey, false)}>
                   <i className="bi bi-chevron-up" aria-hidden="true" />{t("feed.bundleCollapse", { count: row.total })}
                 </button>;
               }

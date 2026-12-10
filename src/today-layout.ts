@@ -37,6 +37,8 @@ export function layoutTodayList<S extends TodayLayoutStory>(stories: readonly S[
   feedCap: number | null;
   showTiers: boolean;
   expanded: ReadonlySet<string>;
+  /** Bundles the user closed; these stay closed even when they hide `reveal`. */
+  collapsed?: ReadonlySet<string>;
   reveal?: number | null;
 }): TodayLayout<S> {
   const rows: TodayListRow<S>[] = [];
@@ -71,9 +73,9 @@ export function layoutTodayList<S extends TodayLayoutStory>(stories: readonly S[
       const bundled = overflow.get(story.feed_id)!;
       if (bundled[0] !== story) return;
       const bundleKey = `bundle:${bucket}:${story.feed_id}`;
-      // A selected entry the preview does not list opens its bundle, so it is never hidden.
-      const open = options.expanded.has(bundleKey)
-        || (options.reveal != null && bundled.slice(BUNDLE_PREVIEW_COUNT).some((member) => member.id === options.reveal));
+      // A selected entry the preview does not list opens its bundle, unless the user closed it.
+      const open = !options.collapsed?.has(bundleKey) && (options.expanded.has(bundleKey)
+        || (options.reveal != null && bundled.slice(BUNDLE_PREVIEW_COUNT).some((member) => member.id === options.reveal)));
       if (open) {
         bundled.forEach((member) => rows.push({ kind: "story", key: `story:${member.id}`, story: member, bundleKey }));
         rows.push({ kind: "collapse", key: `collapse:${bucket}:${story.feed_id}`, bundleKey, feedId: story.feed_id, total: bundled.length });

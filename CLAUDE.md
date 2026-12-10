@@ -30,7 +30,8 @@ The primary product contract is:
   to show them all; a collapse row follows the expanded cards. List keys visit
   the cards and listed titles in screen order. Bundles apply with or without a
   category, but not to a single selected feed or to search, and a rebuilt list
-  starts with every bundle closed. A selected entry a bundle hides opens it.
+  starts with every bundle closed. A selected entry a bundle hides opens it,
+  unless the user closed that bundle.
   Scrolling past a bundle marks nothing read; its listed titles count as seen,
   and its hidden entries do not. Marking the list read includes bundled
   entries but not those outside the window.
