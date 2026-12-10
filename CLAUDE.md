@@ -346,8 +346,12 @@ as an argument.
   `--since <1 month ago>`. Do not judge on all history.
 - Run it on the change and on the base. For the base, create a temporary
   detached worktree of the base commit outside the repository, link the main
-  `node_modules` into it as a junction, and run
-  `node scripts/evaluate-recommendations.mjs <export.json>` there. When
+  `node_modules` into it as a junction, copy the change's
+  `scripts/evaluate-recommendations.mjs` and `src/recommendation-evaluation.ts`
+  over the base's, so both runs use the same evaluator, flags, and labels
+  while scoring with their own `src/recommendation.ts`, and run
+  `node scripts/evaluate-recommendations.mjs <export.json>` there with the
+  same flags. An older evaluator may silently ignore newer flags. When
   cleaning up, remove the junction by itself first (`cmd /c rmdir`) so nothing
   deletes through it into the real `node_modules`, then
   `git worktree remove --force` and `git worktree prune`.
