@@ -7,9 +7,11 @@ import {
   formatZonedDateTime,
   formatZonedTime,
   isEntryInSmartFeed,
+  isWithinTodayWindow,
   localDayKey,
   nextDayBoundary,
   selectTimeZone,
+  smartFeedDaysAgo,
   smartFeedStatusPriority,
   smartFeedTimeBucket,
   toZonedDateTimeInput,
@@ -340,4 +342,30 @@ test("Read later lists every tagged entry, read or not, and saved links stay out
     savedCount: 1,
     laterCount: 3,
   });
+});
+
+test("Today's window counts calendar days in the reader timezone and keeps updated entries", () => {
+  const now = "2026-08-10T03:00:00.000Z";
+  const timeZone = "Asia/Shanghai";
+  assert.equal(smartFeedDaysAgo("2026-08-09T17:00:00.000Z", now, timeZone), 0, "01:00 on the 10th in Shanghai is today");
+  assert.equal(smartFeedDaysAgo("2026-08-09T15:00:00.000Z", now, timeZone), 1);
+  assert.equal(smartFeedDaysAgo("2026-08-12T00:00:00.000Z", now, timeZone), 0, "future entries count as today");
+  assert.equal(smartFeedDaysAgo("not a date", now, timeZone), Infinity);
+
+  const window = { days: 7, now, timeZone };
+  assert.equal(isWithinTodayWindow("2026-08-04T00:00:00.000Z", window), true, "six days ago is inside a 7-day window");
+  assert.equal(isWithinTodayWindow("2026-08-03T00:00:00.000Z", window), false);
+  assert.equal(isWithinTodayWindow("2020-01-01T00:00:00.000Z", { ...window, days: 0 }), true, "0 days has no limit");
+  assert.equal(isWithinTodayWindow("2020-01-01T00:00:00.000Z"), true);
+
+  const old = entry({ id: 5, published_at: "2026-07-01T00:00:00.000Z" });
+  const oldUpdated = entry({ id: 6, status: "read", published_at: "2026-07-01T00:00:00.000Z" });
+  const labels = new Map([[6, UPDATED]]);
+  assert.equal(isEntryInSmartFeed(old, "today", labels, undefined, window), false);
+  assert.equal(isEntryInSmartFeed(old, "all", labels, undefined, window), true, "the window only narrows Today");
+  assert.equal(isEntryInSmartFeed(oldUpdated, "today", labels, undefined, window), true);
+  const counts = countSmartFeedEntries([old, oldUpdated, entry({ id: 7, published_at: now })], labels, undefined, window);
+  assert.equal(counts.todayCount, 2);
+  assert.equal(counts.todayUnreadCount, 1);
+  assert.equal(counts.unreadCount, 2);
 });

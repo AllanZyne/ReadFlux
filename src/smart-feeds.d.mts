@@ -51,11 +51,24 @@ export function smartFeedTimeBucket(
   now?: string | number | Date,
   timeZone?: string,
 ): 0 | 1 | 2 | 3 | 4 | 5;
+/** Today's publication window: the last `days` calendar days; 0 has no limit. */
+export type TodayWindow = {
+  days: number;
+  now?: string | number | Date;
+  timeZone?: string;
+};
+export function smartFeedDaysAgo(
+  value: string | number | Date,
+  now?: string | number | Date,
+  timeZone?: string,
+): number;
+export function isWithinTodayWindow(value: string | number | Date, window?: TodayWindow): boolean;
 export function isEntryInSmartFeed(
   entry: SmartFeedEntry,
   mode: SmartFeedMode,
   labels?: SmartFeedLabels,
   readLaterFeedIds?: ReadonlySet<number>,
+  todayWindow?: TodayWindow,
 ): boolean;
 export function compareSmartFeedEntries(
   a: SortableSmartFeedEntry & { id: number },
@@ -76,4 +89,5 @@ export function countSmartFeedEntries(
   entries: SmartFeedEntry[],
   labels?: SmartFeedLabels,
   readLaterFeedIds?: ReadonlySet<number>,
+  todayWindow?: TodayWindow,
 ): SmartFeedCounts;

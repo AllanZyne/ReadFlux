@@ -190,14 +190,19 @@ const hasLabel = (labels, entryId, label) => labels?.get(entryId)?.[label] !== u
  * Read later lists every entry carrying the user's tag, read or not. Links
  * saved from articles live in a hidden Miniflux feed and appear only there and,
  * when starred, in Saved.
+ *
+ * Today keeps unread entries only inside `todayWindow`, when one is given;
+ * updated entries always stay, since they are there to show a change.
  */
-export function isEntryInSmartFeed(entry, mode, labels, readLaterFeedIds) {
+export function isEntryInSmartFeed(entry, mode, labels, readLaterFeedIds, todayWindow) {
   if (entry.status === "removed") return false;
   if (mode === "later") return hasLabel(labels, entry.id, "later");
   if (mode === "saved") return entry.starred;
   if (readLaterFeedIds?.has(entry.feed_id)) return false;
   const updated = entry.status === "read" && hasLabel(labels, entry.id, "updated");
-  if (mode === "today") return entry.status === "unread" || updated;
+  if (mode === "today") {
+    return updated || entry.status === "unread" && isWithinTodayWindow(entry.published_at, todayWindow);
+  }
   if (mode === "all") return true;
   return updated;
 }
@@ -208,16 +213,40 @@ export function smartFeedStatusPriority(entry, labels) {
   return 0;
 }
 
+const dayOrdinal = (key) => {
+  const [year, month, day] = key.split("-").map(Number);
+  return Date.UTC(year, month - 1, day) / 86_400_000;
+};
+
+/**
+ * Calendar days from the entry's publication day to today in the reader
+ * timezone: 0 today, 1 yesterday. Future-dated entries count as today, and an
+ * invalid date as infinitely old.
+ */
+export function smartFeedDaysAgo(value, now = Date.now(), timeZone) {
+  const entryKey = localDayKey(value, timeZone);
+  const todayKey = localDayKey(now, timeZone);
+  if (!entryKey || !todayKey) return Infinity;
+  return Math.max(0, dayOrdinal(todayKey) - dayOrdinal(entryKey));
+}
+
+/**
+ * Whether an entry falls in Today's window of the last `window.days` calendar
+ * days, today included. No window, or 0 days, has no limit.
+ */
+export function isWithinTodayWindow(value, window) {
+  if (!window?.days) return true;
+  return smartFeedDaysAgo(value, window.now, window.timeZone) < window.days;
+}
+
 export function smartFeedTimeBucket(value, now = Date.now(), timeZone) {
   const entryKey = localDayKey(value, timeZone);
   const todayKey = localDayKey(now, timeZone);
   if (!entryKey || !todayKey) return 5;
 
-  const [entryYear, entryMonth, entryDay] = entryKey.split("-").map(Number);
+  const [entryYear, entryMonth] = entryKey.split("-").map(Number);
   const [todayYear, todayMonth, todayDay] = todayKey.split("-").map(Number);
-  const entryOrdinal = Date.UTC(entryYear, entryMonth - 1, entryDay) / 86_400_000;
-  const todayOrdinal = Date.UTC(todayYear, todayMonth - 1, todayDay) / 86_400_000;
-  const daysAgo = todayOrdinal - entryOrdinal;
+  const daysAgo = dayOrdinal(todayKey) - dayOrdinal(entryKey);
 
   // Future-dated entries are treated as current instead of falling into archive tiers.
   if (daysAgo <= 0) return 0;
@@ -260,7 +289,7 @@ export function compareSmartFeedEntries(a, b, mode, labels, context = {}) {
   return time(b) - time(a) || b.id - a.id;
 }
 
-export function countSmartFeedEntries(entries, labels, readLaterFeedIds) {
+export function countSmartFeedEntries(entries, labels, readLaterFeedIds, todayWindow) {
   const counts = {
     unreadCount: 0,
     todayCount: 0,
@@ -279,8 +308,9 @@ export function countSmartFeedEntries(entries, labels, readLaterFeedIds) {
     const unread = entry.status === "unread";
     const updated = entry.status === "read" && hasLabel(labels, entry.id, "updated");
     if (unread) counts.unreadCount += 1;
-    if (unread || updated) counts.todayCount += 1;
-    if (unread) counts.todayUnreadCount += 1;
+    const todayUnread = unread && isWithinTodayWindow(entry.published_at, todayWindow);
+    if (todayUnread || updated) counts.todayCount += 1;
+    if (todayUnread) counts.todayUnreadCount += 1;
     counts.allCount += 1;
     if (updated) counts.updatedCount += 1;
   }

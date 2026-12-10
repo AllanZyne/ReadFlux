@@ -587,6 +587,14 @@ test("new exposure items carry feed and publication metadata for open-rate attri
   assert.equal(exposure.items[0].publishedAt, "2026-08-14T08:00:00+08:00");
 });
 
+test("exposures record the category or feed Today was narrowed to, and nothing for all of Today", () => {
+  const input = { id: "ranking-scope", createdAt: "2026-08-15T00:00:00.000Z", candidateCount: 0, candidates: [] };
+  assert.deepEqual(createRankingExposure({ ...input, scope: { kind: "category", id: 4 } }).scope, { kind: "category", id: 4 });
+  assert.equal("scope" in createRankingExposure({ ...input, scope: null }), false);
+  assert.equal("scope" in createRankingExposure(input), false);
+  assert.match(appSource, /candidateCount: visible\.length,\s*scope: topic,/);
+});
+
 test("the Today snapshot captures exposures with events so background pulls do not rescore", () => {
   assert.match(appSource, /const recommendationSnapshot = useMemo\(\(\) => \(\{[\s\S]*?exposures: recommendationExposures,[\s\S]*?\}\), \[activeTimeZone, hideRead, listOrderVersion, listReadSnapshot, mode, query, topic\]\)/);
   assert.match(appSource, /exposures: snapshotExposures, now: snapshotNow \} = recommendationSnapshot;/);
@@ -689,6 +697,13 @@ test("the list flushes viewport-seen entries into the exposure before a new expo
   assert.match(appSource, /if \(document\.visibilityState === "visible"\) qualifying\.forEach\(startDwell\);\s*else \[\.\.\.dwellTimers\.keys\(\)\]\.forEach\(stopDwell\);/);
   assert.match(appSource, /capturedVisibleOrder\.current = frozenVisibleOrder\.ids;\s*flushSeenEntries\(\);/);
   assert.match(appSource, /visible\.slice\(0, RANKING_EXPOSURE_LIMIT\)/);
+});
+
+test("cards and bundle titles are observed as seen, and only cards are marked read by scrolling", () => {
+  assert.match(appSource, /list\.querySelectorAll<HTMLElement>\("\[data-seen-entry-id\]"\)\.forEach\(\(row\) => observer\.observe\(row\)\)/);
+  assert.match(appSource, /Number\(\(record\.target as HTMLElement\)\.dataset\.seenEntryId\)/);
+  assert.equal((appSource.match(/data-seen-entry-id=\{story\.id\}/g) ?? []).length, 2, "both cards and bundle titles carry the seen marker");
+  assert.match(appSource, /storyIdsPassedByScroll\(\s*\[\.\.\.list\.querySelectorAll<HTMLElement>\("\.story\[data-entry-id\]"\)\]/);
 });
 
 test("bulk dismissal records only exposed Top 100 items without changing scores", () => {

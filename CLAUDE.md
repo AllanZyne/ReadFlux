@@ -15,10 +15,28 @@ backend. The browser talks directly to Miniflux.
 
 The primary product contract is:
 
-- `Today` contains unread entries plus previously read entries carrying the
-  `updated` label. It sorts by publication-time tier (`today`, `yesterday`,
-  `this week`, `this month`, `this year`, then older), then unread status,
-  local recommendation score, and publication time.
+- `Today` contains unread entries published in the last N calendar days of
+  the reader timezone (a Settings choice of 3, 7, 14, or 30 days, or no
+  limit; 7 by default), plus previously read entries carrying the `updated`
+  label whatever their age. Older unread entries stay unread, remain in
+  `All`, and get no hint in `Today`. The window applies when the list is
+  captured, like the read filter, and also narrows the Today and
+  subscription counts. It sorts by publication-time tier (`today`,
+  `yesterday`, `this week`, `this month`, `this year`, then older), then
+  unread status, local recommendation score, and publication time.
+- In `Today`, a feed shows at most three cards per time tier. Its further
+  entries in that tier collapse into one bundle card where the first of them
+  would be, listing the first three titles and, when it holds more, a button
+  to show them all; a collapse row follows the expanded cards. List keys visit
+  the cards and listed titles in screen order. Bundles apply with or without a
+  category, but not to a single selected feed or to search, and a rebuilt list
+  starts with every bundle closed. A selected entry a bundle hides opens it,
+  unless the user closed that bundle.
+  Scrolling past a bundle marks nothing read; its listed titles count as seen,
+  and its hidden entries do not. Marking the list read includes bundled
+  entries but not those outside the window.
+- `Today` shows sticky time tier headers with their entry counts unless the
+  user turns them off in Settings.
 - `All` contains the complete synced Miniflux history and sorts strictly by
   publication time, newest first.
 - `Updated` contains previously read entries whose content changed after they
@@ -97,6 +115,8 @@ The primary product contract is:
   the version last read, and the change marks added to sanitized article HTML.
 - `src/read-later.ts`: Read later feed discovery and creation, entry import,
   and pure link URL and title helpers.
+- `src/today-layout.ts`: pure layout of a sorted list into time tier headers,
+  cards, and per-feed bundles.
 - `public/readflux-read-later.xml`: the empty Atom file the Read later feed
   points at.
 - `src/index.css`: all layout, themes, responsive behavior, and interaction
@@ -256,7 +276,9 @@ Today exposures record the top 100 items: entry, rank, score components, and,
 for new records, the feed ID and publication time. Older items without a feed
 ID fall back to cached entries. New exposures also record `seenEntryIds`:
 items at least half visible in the article list for 0.5 seconds while the page
-is visible. This does not depend on the mark-read-on-scroll setting.
+is visible, as a card or a title listed in a bundle. This does not depend on
+the mark-read-on-scroll setting. Exposures of a Today narrowed to a category
+or feed record it as `scope`; older records and all of Today have none.
 
 Current derivation rules:
 

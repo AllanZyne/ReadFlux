@@ -12,6 +12,8 @@ test("corrupted profile values do not trigger the legacy WebDAV migration", () =
     theme: "day",
     showFeedArticleCount: false,
     markReadOnScroll: true,
+    todayWindowDays: 7,
+    showTodayTimeTiers: true,
     imageLoadingPreferences: {},
     incrementalSyncIntervalMinutes: 30,
     fullSyncIntervalMinutes: 240,
@@ -35,6 +37,8 @@ test("legacy WebDAV credentials are removed when profile settings load", () => {
     theme: "night",
     showFeedArticleCount: false,
     markReadOnScroll: true,
+    todayWindowDays: 7,
+    showTodayTimeTiers: true,
     imageLoadingPreferences: {},
     incrementalSyncIntervalMinutes: 30,
     fullSyncIntervalMinutes: 240,
@@ -120,4 +124,19 @@ test("Miniflux sync intervals use supported values and requested defaults", () =
   });
   assert.equal(invalid.incrementalSyncIntervalMinutes, 30);
   assert.equal(invalid.fullSyncIntervalMinutes, 240);
+});
+
+test("Today shows the last seven days by default and accepts only the offered windows", () => {
+  assert.equal(settingsModule.normalizeProfileSettings().todayWindowDays, 7);
+  for (const days of [0, 3, 7, 14, 30]) {
+    assert.equal(settingsModule.normalizeProfileSettings({ todayWindowDays: days }).todayWindowDays, days);
+  }
+  assert.equal(settingsModule.normalizeProfileSettings({ todayWindowDays: 5 }).todayWindowDays, 7);
+  assert.equal(settingsModule.normalizeProfileSettings({ todayWindowDays: "30" }).todayWindowDays, 7);
+});
+
+test("Today time tier headers are shown unless explicitly turned off", () => {
+  assert.equal(settingsModule.normalizeProfileSettings().showTodayTimeTiers, true);
+  assert.equal(settingsModule.normalizeProfileSettings({ showTodayTimeTiers: false }).showTodayTimeTiers, false);
+  assert.equal(settingsModule.normalizeProfileSettings({ showTodayTimeTiers: 0 }).showTodayTimeTiers, true);
 });
