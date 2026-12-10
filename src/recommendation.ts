@@ -1,7 +1,7 @@
 import type { ReadingEvent, RankingExposure } from "./readflux-client.ts";
 import { normalizeRecommendationTerm } from "./recommendation-terms.ts";
 
-export const RECOMMENDATION_ALGORITHM_VERSION = "heuristic-v8-implicit-feedback";
+export const RECOMMENDATION_ALGORITHM_VERSION = "heuristic-v9-feed-weighted";
 export const RANKING_EXPOSURE_LIMIT = 100;
 
 export const RECENCY_DAYS = 28;
@@ -11,16 +11,30 @@ const FULL_SCROLL_CREDIT_MINUTES = 10;
 const ENGAGEMENT_PRIOR_EVENTS = 3;
 const MIN_ENGAGEMENT_PRIOR = 0.01;
 const OPEN_RATE_PRIOR_IMPRESSIONS = 20;
-const MAX_SOURCE_SCORE = 20;
+/**
+ * Offline evaluation in December 2026 raised the feed cap: feed affinity was
+ * the strongest predictor of engaged and deep reads, and a larger share for it
+ * raised them in the last one and three months at little cost in opens. A
+ * still larger cap cost more opens for no further gain.
+ */
+export const MAX_SOURCE_SCORE = 30;
 /** Every article starts here; the components below are added to it. */
 export const BASE_SCORE = 40;
 /**
- * Offline evaluation on 2026-10-22 favoured a topic cap of 12 below the feed's 20:
- * feed affinity predicts engaged and deep reads best, and higher caps lowered them.
+ * Offline evaluation on 2026-10-22 favoured a topic cap of 12 below the feed's
+ * cap: feed affinity predicts engaged and deep reads best, and higher caps
+ * lowered them.
  */
 export const MAX_TERM_SCORE = 12;
 export const TERM_SCORE_SCALE = 2.2;
 const MAX_TOPIC_WEIGHT = 2;
+/**
+ * Squaring relative affinity spreads followed topics apart. Most followed
+ * topics sat near the neutral weight, so the topic score mostly counted
+ * matches; in December 2026 the spread raised deep reads. Discounting further
+ * matches of one article did not help beyond noise and cost opens.
+ */
+export const TOPIC_WEIGHT_SHARPNESS = 2;
 
 export type TopicAffinity = {
   term: string;
@@ -313,8 +327,8 @@ export function followedTopicTerms(events: ReadingEvent[]) {
 
 /** A followed topic's weight in (0, 2): 1 with no evidence, higher when read more than average. */
 export function topicWeightForAffinity(relativeAffinity: number) {
-  const relative = Math.max(0, relativeAffinity);
-  return round(MAX_TOPIC_WEIGHT * relative / (1 + relative));
+  const sharpened = Math.max(0, relativeAffinity) ** TOPIC_WEIGHT_SHARPNESS;
+  return round(MAX_TOPIC_WEIGHT * sharpened / (1 + sharpened));
 }
 
 /**

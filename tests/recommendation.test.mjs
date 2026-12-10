@@ -4,6 +4,7 @@ import test from "node:test";
 
 import {
   BASE_SCORE,
+  MAX_SOURCE_SCORE,
   MAX_TERM_SCORE,
   createRankingExposure,
   deriveInterestProfile,
@@ -252,6 +253,24 @@ test("followed topics are weighted by reading depth and Today open rate, and unf
   assert.equal(unread.topics.get("zig").weight, 1, "a followed topic without reads stays neutral");
 });
 
+test("feed score text takes the cap from the code instead of hard-coding it", async () => {
+  for (const locale of ["en", "fr", "zh-CN"]) {
+    const catalog = JSON.parse(await readFile(new URL(`../src/locales/${locale}.json`, import.meta.url), "utf8"));
+    for (const key of ["sourceAffinityValue", "breakdownSourceDetail"]) {
+      assert.match(catalog.recommendation[key], /\{\{max\}\}/, `${locale} ${key}`);
+    }
+  }
+  assert.equal((appSource.match(/max: MAX_SOURCE_SCORE/g) ?? []).length, 2, "both feed score strings receive the cap");
+});
+
+test("topic weights square relative affinity, so strong and weak topics spread apart", () => {
+  assert.equal(topicWeightForAffinity(1), 1, "a topic read as much as the average article stays neutral");
+  assert.equal(topicWeightForAffinity(2), 1.6);
+  assert.equal(topicWeightForAffinity(0.5), 0.4);
+  assert.equal(topicWeightForAffinity(0), 0);
+  assert.ok(topicWeightForAffinity(Number.MAX_SAFE_INTEGER) <= 2, "weights stay below the topic weight cap");
+});
+
 test("topic affinity does not depend on the order of an article's events", () => {
   const now = Date.parse("2026-08-14T02:00:00.000Z");
   const follow = { id: "follow", term: "rust", interested: true, updatedAt: "2026-08-13T00:00:00.000Z" };
@@ -380,15 +399,15 @@ test("source scores map relative affinity onto a bounded scale and keep term dis
     profile: currentProfile,
   });
   const breakdown = score(2);
-  assert.ok(breakdown.sourceScore > 19.9 && breakdown.sourceScore < 20);
+  assert.ok(breakdown.sourceScore > MAX_SOURCE_SCORE - 0.1 && breakdown.sourceScore < MAX_SOURCE_SCORE);
   assert.equal(score(3).sourceScore, 0);
-  assert.equal(score(99).sourceScore, 10);
+  assert.equal(score(99).sourceScore, MAX_SOURCE_SCORE / 2);
   assert.equal(score(99, { ...profile, sources: new Map(), sourceBaseline: null }).sourceScore, 0);
-  assert.equal(sourceScoreForAffinity(1), 10);
+  assert.equal(sourceScoreForAffinity(1), MAX_SOURCE_SCORE / 2);
   assert.ok(breakdown.termScore > 11.9 && breakdown.termScore <= 12);
   assert.ok(breakdown.unclampedScore < 99);
   assert.equal(breakdown.score, Math.round(breakdown.unclampedScore));
-  assert.equal(RECOMMENDATION_ALGORITHM_VERSION, "heuristic-v8-implicit-feedback");
+  assert.equal(RECOMMENDATION_ALGORITHM_VERSION, "heuristic-v9-feed-weighted");
 });
 
 test("reading quality normalizes foreground time by expected length", () => {
