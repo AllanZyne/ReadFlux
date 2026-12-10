@@ -115,7 +115,7 @@ import {
   WebDavConfig,
   WebDavSyncInterval,
 } from "./readflux-client";
-import { layoutTodayList, TODAY_FEED_CAP, type TodayListRow } from "./today-layout";
+import { layoutTodayList, stepTodayOrder, TODAY_FEED_CAP, todayOrderAfter, type TodayListRow } from "./today-layout";
 import { createRankingExposure, deriveInterestProfile, followedTopicTerms, isEngagedReadingEvent, RANKING_EXPOSURE_LIMIT, rankingAttribution, recommendationDiagnostics, recordBulkDismissal, recordSeenEntries, scoreRecommendation, selectedTopicTermsByEntry, selectedTopicTermsForEntry, sourceScoreForAffinity, BASE_SCORE, MAX_SOURCE_SCORE, MAX_TERM_SCORE, TERM_SCORE_SCALE, type RecommendationScoreBreakdown, type SourceAffinity, type SourceBaseline, type TopicAffinity } from "./recommendation";
 import { buildRecommendationExport, recommendationExportFileName, withActiveReadingEvent } from "./recommendation-export";
 import { articleTopicTerms, extractRecommendationCandidateTermsAsync, initializeChineseRecommendationTerms, normalizeRecommendationTerm, normalizeSelectedTopic, prioritizeFollowedTopicTerms } from "./recommendation-terms";
@@ -3911,9 +3911,9 @@ export default function App() {
   // List keys follow the screen: cards and bundle titles, skipping what a closed bundle hides.
   const move = useCallback((delta: number) => {
     const { order, rowOf, rows } = listLayout;
-    if (!order.length) return;
-    const current = order.findIndex((story) => story.id === selectedId);
-    const next = order[Math.max(0, Math.min(order.length - 1, Math.max(0, current) + delta))];
+    const index = stepTodayOrder(listLayout, selectedId, delta);
+    if (index < 0) return;
+    const next = order[index];
     const row = rowOf.get(next.id) ?? 0;
     if (row >= renderedStoryCount) {
       // Keep what list keys reached rendered once the selection moves on.
@@ -4275,9 +4275,7 @@ export default function App() {
       if (event.key.toLowerCase() === "j" || event.key === "ArrowDown") move(1);
       if (event.key.toLowerCase() === "k" || event.key === "ArrowUp") move(-1);
       if (event.key.toLowerCase() === "n") {
-        const { order } = listLayout;
-        const current = order.findIndex((story) => story.id === selectedId);
-        const nextUnread = [...order.slice(current + 1), ...order.slice(0, current + 1)].find((story) => story.status === "unread");
+        const nextUnread = todayOrderAfter(listLayout, selectedId).find((story) => story.status === "unread");
         if (nextUnread) choose(nextUnread);
       }
       if (!selected || !config) return;

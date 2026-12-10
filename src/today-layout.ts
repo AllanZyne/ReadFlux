@@ -23,6 +23,11 @@ export type TodayLayout<S extends TodayLayoutStory> = {
   order: S[];
   /** Row index of every story shown as a card or a bundle title. */
   rowOf: ReadonlyMap<number, number>;
+  /**
+   * For each entry a closed bundle hides, the `order` index of that bundle's
+   * last listed title, so navigation from a hidden selection continues there.
+   */
+  hiddenAnchor: ReadonlyMap<number, number>;
 };
 
 /**
@@ -32,6 +37,37 @@ export type TodayLayout<S extends TodayLayoutStory> = {
  * its preview, shows its entries as cards followed by a collapse row. Tier
  * headers appear with `showTiers`.
  */
+/**
+ * The `order` index list keys reach from `selectedId` by `delta`, clamped to
+ * the list. A selection hidden in a closed bundle sits just after the bundle's
+ * last listed title, so the next step lands after the bundle and the previous
+ * step on that title. Without a selection, stepping starts from the top.
+ */
+export function stepTodayOrder<S extends TodayLayoutStory>(layout: TodayLayout<S>, selectedId: number | null, delta: number) {
+  const { order, hiddenAnchor } = layout;
+  if (!order.length) return -1;
+  const current = order.findIndex((story) => story.id === selectedId);
+  const anchor = selectedId === null ? undefined : hiddenAnchor.get(selectedId);
+  const target = current >= 0
+    ? current + delta
+    : anchor !== undefined
+      ? anchor + delta + (delta < 0 ? 1 : 0)
+      : delta;
+  return Math.max(0, Math.min(order.length - 1, target));
+}
+
+/**
+ * Entries after the selection in screen order, then from the top, for finding
+ * the next unread entry. A hidden selection continues after its bundle.
+ */
+export function todayOrderAfter<S extends TodayLayoutStory>(layout: TodayLayout<S>, selectedId: number | null) {
+  const { order, hiddenAnchor } = layout;
+  const current = order.findIndex((story) => story.id === selectedId);
+  const anchor = selectedId === null ? undefined : hiddenAnchor.get(selectedId);
+  const start = current >= 0 ? current + 1 : anchor !== undefined ? anchor + 1 : 0;
+  return [...order.slice(start), ...order.slice(0, start)];
+}
+
 export function layoutTodayList<S extends TodayLayoutStory>(stories: readonly S[], options: {
   bucketOf: (story: S) => number;
   feedCap: number | null;
@@ -87,12 +123,16 @@ export function layoutTodayList<S extends TodayLayoutStory>(stories: readonly S[
 
   const order: S[] = [];
   const rowOf = new Map<number, number>();
+  const hiddenAnchor = new Map<number, number>();
   rows.forEach((row, index) => {
     const shown = row.kind === "story" ? [row.story] : row.kind === "bundle" ? row.preview : [];
     shown.forEach((story) => {
       order.push(story);
       rowOf.set(story.id, index);
     });
+    if (row.kind === "bundle") {
+      row.members.slice(row.preview.length).forEach((story) => hiddenAnchor.set(story.id, order.length - 1));
+    }
   });
-  return { rows, order, rowOf };
+  return { rows, order, rowOf, hiddenAnchor };
 }
