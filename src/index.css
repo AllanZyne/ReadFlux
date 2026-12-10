@@ -441,6 +441,7 @@ kbd{padding:2px 6px;border:1px solid #33423e;border-radius:4px;background:#1a252
 .storyBundle li button time{color:var(--muted);font-size:10px;white-space:nowrap}
 .storyBundle li button:hover{background:color-mix(in srgb,var(--mint) 8%,transparent)}
 .storyBundle li button.selected{background:var(--mint)}
+.shell[data-theme="night"] .storyBundle li button.selected{background:#315da8}
 .storyBundle li button.selected>span,.storyBundle li button.selected>time{color:#fff}
 .storyBundle li button.selected>i{border-color:#fff;background:#fff}
 .storyBundleToggle{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 4px;border:0;border-radius:4px;background:transparent;color:var(--mint);font-size:12px;cursor:pointer}

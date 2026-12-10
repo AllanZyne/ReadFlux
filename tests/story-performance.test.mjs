@@ -17,7 +17,7 @@ test("large article lists render in bounded progressive batches", () => {
   assert.equal(nextStoryRenderCount(0, 30), 30);
   assert.equal(nextStoryRenderCount(60, 824), 120);
   assert.equal(nextStoryRenderCount(820, 824), 824);
-  assert.match(app, /const renderedRows = useMemo\([\s\S]*?listLayout\.rows\.slice\(0, renderedStoryCount\)/);
+  assert.match(app, /const renderedRows = useMemo\([\s\S]*?listLayout\.rows\.slice\(0, renderedRowCount\)/);
   assert.match(app, /onScroll=\{handleStoryListScroll\}/);
   assert.match(app, /ref=\{storyListRef\}/);
   assert.match(app, /resetRenderedStories[\s\S]*?previousStoryListScrollTop\.current = 0;[\s\S]*?storyListRef\.current\.scrollTop = 0/);
@@ -26,6 +26,8 @@ test("large article lists render in bounded progressive batches", () => {
   assert.match(app, /const StoryBundle = memo\(function StoryBundle/);
   assert.match(app, /selected=\{selected\?\.id === story\.id\}/);
   assert.match(app, /count: Math\.min\(STORY_RENDER_BATCH_SIZE, listLayout\.rows\.length - renderedRows\.length\)/);
+  assert.match(app, /const renderedRowCount = Math\.max\(renderedStoryCount, selectedRow === undefined \? 0 : selectedRow \+ 1\);/, "the selected entry is always rendered");
+  assert.match(app, /isEntryInSmartFeed\(entry, currentMode, entryLabels, readLaterFeedIdsRef\.current, todayWindowRef\.current\)/, "new-article hints respect the Today window");
   assert.doesNotMatch(app, /visible\.map\(\(story\) => <article/);
 });
 

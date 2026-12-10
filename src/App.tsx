@@ -2275,6 +2275,13 @@ export default function App() {
     [minifluxTimeZone],
   );
   const activeTimeZone = timeZoneSelection.timeZone;
+  // Counts and new-article hints follow the clock, while the captured list keeps the window it was built with.
+  const todayWindow = useMemo(
+    () => ({ days: settings.todayWindowDays, now: todayClock, timeZone: activeTimeZone }),
+    [activeTimeZone, settings.todayWindowDays, todayClock],
+  );
+  const todayWindowRef = useRef(todayWindow);
+  useEffect(() => { todayWindowRef.current = todayWindow; }, [todayWindow]);
   const [topic, setTopic] = useState<Topic>(null);
   const [query] = useState("");
   const [hideReadByMode, setHideReadByMode] = useState<Record<ListMode, boolean>>({
@@ -2656,7 +2663,7 @@ export default function App() {
       const matchesCurrentMode = (entry: Entry) => (
         currentMode === "updated" && entry.status === "read" && updatedIds.has(entry.id)
         && !readLaterFeedIdsRef.current.has(entry.feed_id)
-      ) || isEntryInSmartFeed(entry, currentMode, entryLabels, readLaterFeedIdsRef.current);
+      ) || isEntryInSmartFeed(entry, currentMode, entryLabels, readLaterFeedIdsRef.current, todayWindowRef.current);
       const relevant = protectedBatch.filter((entry) => {
         if (listSnapshotIds.current.has(entry.id)) return false;
         if (!matchesCurrentMode(entry)) return false;
@@ -3336,13 +3343,16 @@ export default function App() {
       reveal: selectedId,
     });
   }, [expandedBundles, frozenVisibleOrder.timeBuckets, mode, query, selectedId, settings.showTodayTimeTiers, topic, visible]);
+  // Always render through the selected entry, which a revealed bundle can place far down the list.
+  const selectedRow = selectedId === null ? undefined : listLayout.rowOf.get(selectedId);
+  const renderedRowCount = Math.max(renderedStoryCount, selectedRow === undefined ? 0 : selectedRow + 1);
   const renderedRows = useMemo(
-    () => listLayout.rows.slice(0, renderedStoryCount),
-    [listLayout.rows, renderedStoryCount],
+    () => listLayout.rows.slice(0, renderedRowCount),
+    [listLayout.rows, renderedRowCount],
   );
   const revealMoreStories = useCallback(() => {
-    setRenderedStoryCount((current) => nextStoryRenderCount(current, listLayout.rows.length));
-  }, [listLayout.rows.length]);
+    setRenderedStoryCount((current) => nextStoryRenderCount(Math.max(current, renderedRowCount), listLayout.rows.length));
+  }, [listLayout.rows.length, renderedRowCount]);
 
   const markEntriesReadFromScroll = useCallback(async (candidateIds: number[]) => {
     if (!config) return;
@@ -3892,8 +3902,10 @@ export default function App() {
     if (!order.length) return;
     const current = order.findIndex((story) => story.id === selectedId);
     const next = order[Math.max(0, Math.min(order.length - 1, Math.max(0, current) + delta))];
-    if ((rowOf.get(next.id) ?? 0) >= renderedStoryCount) {
-      setRenderedStoryCount((count) => nextStoryRenderCount(count, rows.length));
+    const row = rowOf.get(next.id) ?? 0;
+    if (row >= renderedStoryCount) {
+      // Keep what list keys reached rendered once the selection moves on.
+      setRenderedStoryCount((count) => Math.max(nextStoryRenderCount(count, rows.length), row + 1));
     }
     choose(next);
   }, [listLayout, selectedId, choose, renderedStoryCount]);
@@ -4335,11 +4347,6 @@ export default function App() {
     // The Read later feed is reached through its smart feed, and so is a category holding only it.
     return categoryFeeds.length && !sourceFeeds.length ? [] : [{ ...category, feeds: sourceFeeds }];
   }), [categories, feeds, readLaterFeedIds]);
-  // Counts follow the clock, while the captured list keeps the window it was built with.
-  const todayWindow = useMemo(
-    () => ({ days: settings.todayWindowDays, now: todayClock, timeZone: activeTimeZone }),
-    [activeTimeZone, settings.todayWindowDays, todayClock],
-  );
   const countByFeed = useMemo(() => {
     const counts = new Map<number, number>();
     entries.forEach((entry) => {

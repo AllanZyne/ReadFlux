@@ -50,21 +50,25 @@ export function layoutTodayList<S extends TodayLayoutStory>(stories: readonly S[
 
   tiers.forEach(({ bucket, stories: tierStories }) => {
     if (options.showTiers) rows.push({ kind: "tier", key: `tier:${bucket}`, bucket, count: tierStories.length });
+    // One pass to find each feed's overflow, one to place it, so a large backlog stays linear.
     const overflow = new Map<number, S[]>();
+    const bundledIds = new Set<number>();
     const seen = new Map<number, number>();
     tierStories.forEach((story) => {
       const count = (seen.get(story.feed_id) ?? 0) + 1;
       seen.set(story.feed_id, count);
-      if (options.feedCap !== null && count > options.feedCap) {
-        overflow.set(story.feed_id, [...overflow.get(story.feed_id) ?? [], story]);
-      }
+      if (options.feedCap === null || count <= options.feedCap) return;
+      const members = overflow.get(story.feed_id);
+      if (members) members.push(story);
+      else overflow.set(story.feed_id, [story]);
+      bundledIds.add(story.id);
     });
     tierStories.forEach((story) => {
-      const bundled = overflow.get(story.feed_id);
-      if (!bundled?.includes(story)) {
+      if (!bundledIds.has(story.id)) {
         rows.push({ kind: "story", key: `story:${story.id}`, story });
         return;
       }
+      const bundled = overflow.get(story.feed_id)!;
       if (bundled[0] !== story) return;
       const bundleKey = `bundle:${bucket}:${story.feed_id}`;
       // A selected entry the preview does not list opens its bundle, so it is never hidden.

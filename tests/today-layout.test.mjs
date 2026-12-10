@@ -42,6 +42,14 @@ test("an expanded bundle, or one hiding the selected entry, shows cards and a co
   assert.deepEqual(kinds(layout(stories, { reveal: 1 }).rows), ["s1", "s2", "b10:5"]);
 });
 
+test("a large backlog from one feed lays out in linear time", () => {
+  const stories = Array.from({ length: 50_000 }, (_, index) => story(index + 1, 10));
+  const started = performance.now();
+  const result = layout(stories, { reveal: 50_000 });
+  assert.ok(performance.now() - started < 1000, "50,000 entries lay out well under a second");
+  assert.equal(result.rows.length, 50_001, "the revealed bundle shows every card and a collapse row");
+});
+
 test("without a cap every entry is a card", () => {
   const stories = [1, 2, 3, 4].map((id) => story(id, 10));
   assert.deepEqual(kinds(layout(stories, { feedCap: null }).rows), ["s1", "s2", "s3", "s4"]);
