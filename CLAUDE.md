@@ -281,8 +281,12 @@ Current derivation rules:
   `exposedRank`. Until any attributed open exists, every feed's open rate is a
   neutral 1, and the average-depth baseline never drops below 0.01, so depth
   and saved-article differences still rank feeds. The result is divided by the average feed's value, and
-  the source score is `20 * r / (1 + r)`. A feed with no data scores 10, and
-  every feed scores 0 before any profile data exists.
+  the source score is `30 * r / (1 + r)`. A feed with no data scores 15, and
+  every feed scores 0 before any profile data exists. Offline evaluation of a
+  December 2026 export raised the cap: feed affinity was again the strongest
+  predictor of engaged and deep reads, and a larger share raised them in the
+  last one and three months at little cost in opens, while a still larger cap
+  cost more opens for no further gain.
 - A topic is followed when its most recent explicit follow or unfollow, across
   all articles and synced devices, is a follow. The reader highlights followed
   topics wherever they appear as candidates. Only followed topics get weight;
@@ -291,14 +295,18 @@ Current derivation rules:
   topic (its extracted terms, or a match in the title-plus-summary text):
   smoothed depth (3-read prior) times smoothed Today open rate (20-impression
   prior), divided by the average-article baseline. A topic's weight is
-  `2 * r / (1 + r)`: 1 without data, toward 2 for topics read more than
+  `2 * r² / (1 + r²)`: 1 without data, toward 2 for topics read more than
   average, below 1 for topics that are opened without reading or seen and
-  skipped.
+  skipped. Squaring `r` spreads the weights: in the December 2026 export most
+  followed topics sat near 1, so the topic score mostly counted matches, and
+  the spread raised deep reads.
 - The topic score is `12 * (1 - exp(-Σ weight / 2.2))`, so one neutral topic
   adds about 4.4 and several strong topics reach 12. The cap stays below the
-  source score's 20: offline evaluation of an October 2026 export showed feed
+  source score's: offline evaluation of an October 2026 export showed feed
   affinity predicts engaged and deep reads best, and caps of 16 or more lowered
-  them, most in recent exposures. Re-evaluate before raising it.
+  them, most in recent exposures. Re-evaluate before raising it. Discounting an
+  article's second and later matches was evaluated in December 2026 and
+  rejected: it cost opens and did not raise engaged reads beyond noise.
 - Ranking adds a base of 40 to the topic, source, freshness, and starred
   components, then clamps the internal score.
 
@@ -324,9 +332,18 @@ as an argument.
 - `npm run eval -- <export.json>` replays each recorded Today list with only
   the data from before it and prints pairwise AUC within the same exposure,
   read status, and publication day for opens, engaged reads, and reads of 30
-  seconds or more. `--since YYYY-MM-DD` scores only exposures from that date,
-  while earlier data still builds the replayed profiles; use it when the user
-  reports that recent ranking feels worse. `--json` prints the full result.
+  seconds or more. A second table compares items of the same exposure, read
+  status, and Today time tier published on different days, where freshness
+  acts. `--since YYYY-MM-DD` scores only exposures from that date, while
+  earlier data still builds the replayed profiles; use it when the user
+  reports that recent ranking feels worse. `--labels-since YYYY-MM-DD` keeps
+  earlier exposures for opens only. `--json` prints the full result.
+- Reading time recorded before 2026-10-23, when foreground time started
+  following reader attention, is inflated, so engaged and deep labels from
+  then are unreliable; opens are fine. Judge opens on the last three and one
+  months and engaged and deep reads from that date and the last month:
+  `--since <3 months ago> --labels-since 2026-10-23`, then
+  `--since <1 month ago>`. Do not judge on all history.
 - Run it on the change and on the base. For the base, create a temporary
   detached worktree of the base commit outside the repository, link the main
   `node_modules` into it as a junction, and run
@@ -339,7 +356,8 @@ as an argument.
   `recorded` column shaped the on-screen order, so its open AUC is inflated by
   position bias; it is still useful as the quality the user actually saw.
 - Engaged and deep reads matter more than opens. Prefer a change that raises
-  them, overall and in recent exposures, even at a small cost in opens.
+  them in both windows, even at a small cost in opens: the three-month open
+  AUC may drop by at most 0.02, and engaged AUC must not drop.
 - To tune a constant, sweep a few values with temporary edits, run `--json`
   for each, and restore the file afterwards. Record the chosen value's
   rationale in a code comment and in the ranking rules above, without raw
@@ -353,7 +371,7 @@ npm run lint
 npm test
 npm run build
 npm run preview
-npm run eval -- <readflux-recommendation-export.json> [--since YYYY-MM-DD] [--json]
+npm run eval -- <readflux-recommendation-export.json> [--since YYYY-MM-DD] [--labels-since YYYY-MM-DD] [--json]
 ```
 
 Run lint, tests, and build before publishing.

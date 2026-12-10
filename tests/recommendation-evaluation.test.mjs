@@ -166,6 +166,55 @@ test("recorded and replayed totals use the rounded, clamped production score", (
   assert.ok(Number.isInteger(clampRecommendationScore(10.6)));
 });
 
+test("pairwise AUC skips pairs from the same subgroup", () => {
+  const result = pairwiseAuc([
+    { group: "a", subgroup: "day-1", label: true, score: 1 },
+    { group: "a", subgroup: "day-1", label: false, score: 5 },
+    { group: "a", subgroup: "day-2", label: false, score: 0 },
+  ]);
+  assert.equal(result.pairs, 1);
+  assert.equal(result.auc, 1);
+});
+
+test("exposures before labelsSince count for opens but not engaged or deep reads", () => {
+  const items = [item(1, 1, { feedId: 10 }), item(2, 2, { feedId: 20 })];
+  const result = evaluateRecommendations({
+    timeZone: "UTC",
+    entries: [entry(1, 10), entry(2, 20)],
+    exposures: [
+      exposure("early", "2026-08-14T00:30:00.000Z", items),
+      exposure("late", "2026-08-20T00:30:00.000Z", items),
+    ],
+    events: [
+      event({ id: "early-open", rankingId: "early", exposedRank: 1 }),
+      event({ id: "late-open", rankingId: "late", exposedRank: 1, openedAt: "2026-08-20T01:00:00.000Z", updatedAt: "2026-08-20T01:00:00.000Z" }),
+    ],
+    labelsSince: Date.parse("2026-08-18T00:00:00.000Z"),
+  });
+  assert.equal(result.metrics.opened.positives, 2);
+  assert.equal(result.metrics.engaged.positives, 1);
+  assert.equal(result.metrics.deep.positives, 1);
+  assert.equal(result.metrics.engaged.recorded.pairs, 1);
+});
+
+test("cross-day metrics compare items of one Today tier published on different days", () => {
+  // 2026-08-14 is a Friday, so Monday through Thursday share the "this week" tier.
+  const items = [
+    item(1, 1, { feedId: 10, publishedAt: "2026-08-11T08:00:00.000Z", statusPriority: 2 }),
+    item(2, 2, { feedId: 20, publishedAt: "2026-08-11T09:00:00.000Z", statusPriority: 2 }),
+    item(3, 3, { feedId: 20, publishedAt: "2026-08-12T09:00:00.000Z", statusPriority: 2 }),
+  ];
+  const result = evaluateRecommendations({
+    timeZone: "UTC",
+    entries: [entry(1, 10), entry(2, 20), entry(3, 20)],
+    exposures: [exposure("ranking-1", "2026-08-14T12:00:00.000Z", items)],
+    events: [event({ rankingId: "ranking-1", exposedRank: 1, openedAt: "2026-08-14T12:05:00.000Z", updatedAt: "2026-08-14T12:05:00.000Z" })],
+  });
+  assert.equal(result.metrics.opened.recorded.pairs, 1, "within-day pairs share a publication day");
+  assert.equal(result.crossDayMetrics.opened.recorded.pairs, 1, "cross-day pairs share a tier but not a day");
+  assert.equal(result.crossDayMetrics.opened.freshness.auc, 0, "the older opened item loses on publication time");
+});
+
 test("evaluation counts opens attributed to a de-duplicated exposure", () => {
   const items = [item(1, 1, { feedId: 10 }), item(2, 2, { feedId: 20 })];
   const result = evaluateRecommendations({

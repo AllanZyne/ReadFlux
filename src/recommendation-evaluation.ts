@@ -6,7 +6,7 @@ import {
   RECOMMENDATION_ALGORITHM_VERSION,
   scoreRecommendation,
 } from "./recommendation.ts";
-import { localDayKey } from "./smart-feeds.mjs";
+import { localDayKey, smartFeedTimeBucket } from "./smart-feeds.mjs";
 
 export const DEEP_READ_SECONDS = 30;
 export const DUPLICATE_EXPOSURE_WINDOW_MS = 10 * 60_000;
@@ -26,6 +26,12 @@ export type EvaluationInput = {
   entries: EvaluationEntry[];
   /** Evaluate only exposures created at or after this time; earlier data still builds profiles. */
   since?: number;
+  /**
+   * Exposures created before this time count for opens only. Reading time
+   * recorded before attention-based timing is unreliable, so their engaged and
+   * deep labels are left out.
+   */
+  labelsSince?: number;
 };
 
 export type EvaluationLabel = "opened" | "engaged" | "deep";
@@ -33,10 +39,17 @@ export type EvaluationLabel = "opened" | "engaged" | "deep";
 type Scorer = "recorded" | "replayed" | "replayedSource" | "replayedTerm" | "recordedTerm" | "freshness";
 
 type Row = {
+  /** Same exposure, status, and publication day. */
   group: string;
+  /** Same exposure, status, and Today time tier, which can span several days. */
+  tierGroup: string;
+  day: string;
+  trustedReadingTime: boolean;
   labels: Record<EvaluationLabel, boolean>;
   scores: Record<Scorer, number>;
 };
+
+type AucRow = { group: string; label: boolean; score: number; subgroup?: string };
 
 export type AucResult = { auc: number | null; pairs: number; tieShare: number };
 
@@ -74,20 +87,25 @@ export function dedupeExposures(exposures: RankingExposure[]) {
   return { exposures: kept, aliases };
 }
 
-export function pairwiseAuc(rows: { group: string; label: boolean; score: number }[]): AucResult {
-  const groups = new Map<string, { positives: number[]; negatives: number[] }>();
+/**
+ * AUC over positive-negative pairs from the same group. Rows that carry a
+ * subgroup are compared only with rows from a different subgroup.
+ */
+export function pairwiseAuc(rows: AucRow[]): AucResult {
+  const groups = new Map<string, { positives: AucRow[]; negatives: AucRow[] }>();
   rows.forEach((row) => {
     const group = groups.get(row.group) ?? { positives: [], negatives: [] };
-    (row.label ? group.positives : group.negatives).push(row.score);
+    (row.label ? group.positives : group.negatives).push(row);
     groups.set(row.group, group);
   });
   let wins = 0;
   let ties = 0;
   let pairs = 0;
   groups.forEach(({ positives, negatives }) => positives.forEach((positive) => negatives.forEach((negative) => {
+    if (positive.subgroup !== undefined && positive.subgroup === negative.subgroup) return;
     pairs += 1;
-    if (Math.abs(positive - negative) < 1e-9) ties += 1;
-    else if (positive > negative) wins += 1;
+    if (Math.abs(positive.score - negative.score) < 1e-9) ties += 1;
+    else if (positive.score > negative.score) wins += 1;
   })));
   return {
     auc: pairs ? (wins + ties / 2) / pairs : null,
@@ -173,8 +191,12 @@ export function evaluateRecommendations(input: EvaluationInput) {
         profile,
       });
       const termScore = entry?.recommendationText ? replayed.termScore : item.termScore;
+      const day = localDayKey(publishedAt, input.timeZone);
       rows.push({
-        group: `${exposure.id}\n${item.statusPriority}\n${localDayKey(publishedAt, input.timeZone)}`,
+        group: `${exposure.id}\n${item.statusPriority}\n${day}`,
+        tierGroup: `${exposure.id}\n${item.statusPriority}\n${smartFeedTimeBucket(publishedAt, at, input.timeZone)}`,
+        day,
+        trustedReadingTime: input.labelsSince === undefined || at >= input.labelsSince,
         labels: {
           opened: opened.length > 0,
           engaged: opened.some(isEngagedReadingEvent),
@@ -192,14 +214,19 @@ export function evaluateRecommendations(input: EvaluationInput) {
     });
   });
 
-  const metrics = Object.fromEntries(LABELS.map((label) => [label, {
-    positives: rows.filter((row) => row.labels[label]).length,
-    ...Object.fromEntries(SCORERS.map((scorer) => [scorer, pairwiseAuc(rows.map((row) => ({
-      group: row.group,
-      label: row.labels[label],
-      score: row.scores[scorer],
-    })))])),
-  }])) as Record<EvaluationLabel, { positives: number } & Record<Scorer, AucResult>>;
+  const metricsFor = (crossDay: boolean) => Object.fromEntries(LABELS.map((label) => {
+    // Opens do not depend on reading time, so they keep every exposure.
+    const labelled = label === "opened" ? rows : rows.filter((row) => row.trustedReadingTime);
+    return [label, {
+      positives: labelled.filter((row) => row.labels[label]).length,
+      ...Object.fromEntries(SCORERS.map((scorer) => [scorer, pairwiseAuc(labelled.map((row) => ({
+        group: crossDay ? row.tierGroup : row.group,
+        subgroup: crossDay ? row.day : undefined,
+        label: row.labels[label],
+        score: row.scores[scorer],
+      })))])),
+    }];
+  })) as Record<EvaluationLabel, { positives: number } & Record<Scorer, AucResult>>;
 
   return {
     algorithmVersion: RECOMMENDATION_ALGORITHM_VERSION,
@@ -210,6 +237,8 @@ export function evaluateRecommendations(input: EvaluationInput) {
       seenTracked,
     },
     coverage: { items, evaluable, knownText },
-    metrics,
+    metrics: metricsFor(false),
+    /** Pairs from the same exposure, status, and Today time tier but different publication days. */
+    crossDayMetrics: metricsFor(true),
   };
 }
