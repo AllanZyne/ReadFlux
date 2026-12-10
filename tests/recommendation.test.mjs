@@ -253,6 +253,16 @@ test("followed topics are weighted by reading depth and Today open rate, and unf
   assert.equal(unread.topics.get("zig").weight, 1, "a followed topic without reads stays neutral");
 });
 
+test("feed score text takes the cap from the code instead of hard-coding it", async () => {
+  for (const locale of ["en", "fr", "zh-CN"]) {
+    const catalog = JSON.parse(await readFile(new URL(`../src/locales/${locale}.json`, import.meta.url), "utf8"));
+    for (const key of ["sourceAffinityValue", "breakdownSourceDetail"]) {
+      assert.match(catalog.recommendation[key], /\{\{max\}\}/, `${locale} ${key}`);
+    }
+  }
+  assert.equal((appSource.match(/max: MAX_SOURCE_SCORE/g) ?? []).length, 2, "both feed score strings receive the cap");
+});
+
 test("topic weights square relative affinity, so strong and weak topics spread apart", () => {
   assert.equal(topicWeightForAffinity(1), 1, "a topic read as much as the average article stays neutral");
   assert.equal(topicWeightForAffinity(2), 1.6);

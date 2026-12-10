@@ -2025,6 +2025,7 @@ function SettingsDialog({
                   <em>{t("recommendation.sourceAffinityValue", {
                     affinity: source.relativeAffinity.toFixed(2),
                     score: sourceScoreForAffinity(source.relativeAffinity).toFixed(1),
+                    max: MAX_SOURCE_SCORE,
                   })}</em>
                   <small>{t("recommendation.sourceAffinityDetail", {
                     engagement: Math.round(source.engagement * 100),

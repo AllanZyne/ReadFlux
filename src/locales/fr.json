@@ -152,7 +152,7 @@
     "sourceWeights": "Affinité des flux",
     "sourceWeightsHint": "Profondeur de lecture lissée (favoris à rendement décroissant) × taux d’ouverture d’Aujourd’hui ajusté à la position, relative au flux moyen, avec décroissance temporelle",
     "sourceBaseline": "Flux moyen : {{engagement}} % de profondeur de lecture",
-    "sourceAffinityValue": "×{{affinity}} · {{score}}/20",
+    "sourceAffinityValue": "×{{affinity}} · {{score}}/{{max}}",
     "sourceAffinityDetail": "Profondeur {{engagement}} % sur {{reads}} lectures · {{opens}} ouvertures / {{impressions}} impressions → ouverture ×{{openRate}} la moyenne · {{stars}} favoris (+{{starWeight}})",
     "noWeights": "Aucun poids valide",
     "positiveTerms": "Poids des sujets suivis",
