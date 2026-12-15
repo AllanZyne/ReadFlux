@@ -12,7 +12,8 @@ import {
   updateFeedImageLoadingMode,
   type ImageLoadingMode,
 } from "./article-images";
-import { markArticleChanges, titleChanges, type TextPart } from "./article-changes";
+import { renderArticleMath } from "./article-math";
+import { markArticleChanges,titleChanges, type TextPart } from "./article-changes";
 import { articleMediaURL, isWeiboLivePhotoURL, youtubeEmbedURL } from "./article-content";
 import {
   AI_EFFORTS,
@@ -434,7 +435,9 @@ function safeHtml(html: string, minifluxURL: string, imageMode: ImageLoadingMode
       if (!image.classList.contains("articleInlineIcon")) image.classList.add(ARTICLE_IMAGE_PENDING_CLASS);
     }
   });
-  return parsed.body.innerHTML;
+  // Formulas become MathML here, before change marking, which ignores text inside <math>
+  // so an edited formula is never split into raw TeX around a mark.
+  return renderArticleMath(parsed.body.innerHTML);
 }
 
 const ARTICLE_IMAGE_PENDING_CLASS = "articleImagePending";
