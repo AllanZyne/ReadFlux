@@ -18,7 +18,9 @@ export function splitMath(text: string): MathPart[] {
     const index = match.index ?? 0;
     if (index > last) parts.push({ kind: "text", text: text.slice(last, index) });
     const display = match[1] !== undefined;
-    parts.push({ kind: "math", tex: (match[1] ?? match[2]).trim(), display });
+    // Inline TeX already starts and ends without whitespace, so a trailing `\ ` keeps its space.
+    const tex = display ? match[1].replace(/^\s+/, "").replace(/(?<!\\)\s+$/, "") : match[2];
+    parts.push({ kind: "math", tex, display });
     last = index + match[0].length;
   }
   if (last < text.length) parts.push({ kind: "text", text: text.slice(last) });

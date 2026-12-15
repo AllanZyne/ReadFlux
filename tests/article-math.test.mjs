@@ -19,6 +19,11 @@ test("an escaped dollar sign does not end or start a formula", () => {
   assert.deepEqual(splitMath("$a\\\\$ b"), [math("a\\\\"), text(" b")]);
 });
 
+test("an escaped trailing space stays part of the formula", () => {
+  assert.deepEqual(splitMath("$a\\ $"), [math("a\\ ")]);
+  assert.deepEqual(splitMath("$$ a \\ $$"), [math("a \\ ", true)]);
+});
+
 test("backslash runs before an opening dollar escape it only when odd", () => {
   assert.deepEqual(splitMath("\\\\$x$"), [text("\\\\"), math("x")]);
   assert.deepEqual(splitMath("\\\\$$x$$"), [text("\\\\"), math("x", true)]);
