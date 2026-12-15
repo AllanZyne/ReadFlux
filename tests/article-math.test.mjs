@@ -19,6 +19,13 @@ test("an escaped dollar sign does not end or start a formula", () => {
   assert.deepEqual(splitMath("$a\\\\$ b"), [math("a\\\\"), text(" b")]);
 });
 
+test("backslash runs before an opening dollar escape it only when odd", () => {
+  assert.deepEqual(splitMath("\\\\$x$"), [text("\\\\"), math("x")]);
+  assert.deepEqual(splitMath("\\\\$$x$$"), [text("\\\\"), math("x", true)]);
+  assert.deepEqual(splitMath("\\$x$"), [text("\\$x$")]);
+  assert.deepEqual(splitMath("\\\\\\$x$"), [text("\\\\\\$x$")]);
+});
+
 test("leaves prices and lone dollar signs as text", () => {
   assert.deepEqual(splitMath("costs $5 and $10 today"), [text("costs $5 and $10 today")]);
   assert.deepEqual(splitMath("a $ b"), [text("a $ b")]);

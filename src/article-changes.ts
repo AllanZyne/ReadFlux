@@ -273,7 +273,7 @@ function changeMark(document: Document, tag: "ins" | "span", className: string, 
  * Wraps each edit in the block's text nodes. Edits run from last to first, so
  * splitting a node never moves the offsets of the edits still to come.
  */
-function markEdits(nodes: Text[], edits: readonly TextEdit[]) {
+function markEdits(block: Element, nodes: Text[], edits: readonly TextEdit[]) {
   const starts: number[] = [];
   let offset = 0;
   nodes.forEach((node) => {
@@ -282,6 +282,11 @@ function markEdits(nodes: Text[], edits: readonly TextEdit[]) {
   });
   for (const edit of [...edits].reverse()) {
     if (edit.start === edit.end) {
+      if (!nodes.length) {
+        // A block left with no text of its own, such as only a formula, keeps the cut at its start.
+        block.prepend(changeMark(block.ownerDocument, "span", "articleChangeCut", "removed", edit.previous));
+        continue;
+      }
       let k = nodes.length - 1;
       while (k > 0 && starts[k] >= edit.start) k -= 1;
       const node = nodes[k];
@@ -336,7 +341,7 @@ export function markArticleChanges(currentHtml: string, previousHtml: string): M
   let count = 0;
   for (const change of changes) {
     if (change.kind === "changed") {
-      markEdits(currentNodes[change.index], change.edits);
+      markEdits(current.blocks[change.index], currentNodes[change.index], change.edits);
       count += change.edits.length;
       continue;
     }

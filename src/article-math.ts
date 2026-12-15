@@ -6,9 +6,10 @@ export type MathPart = { kind: "text"; text: string } | { kind: "math"; tex: str
 // `$$ … $$`, or `$ … $` with no space inside the delimiters and no digit right after the
 // closing one, so prices such as "$5 and $10" stay text. A backslash escapes the next
 // character: `\$` neither opens nor closes a formula, and `\\$` does close one.
-const MATH_PATTERN = /(?<!\\)\$\$((?:\\[\s\S]|[^\\])+?)\$\$|(?<!\\)\$((?:\\.|[^\s$\\])(?:(?:\\.|[^$\\\n])*?(?:\\.|[^\s$\\]))?)\$(?!\d)/g;
+// An opening `$` is escaped only after an odd run of backslashes.
+const MATH_PATTERN = /(?<!(?:^|[^\\])(?:\\\\)*\\)\$\$((?:\\[\s\S]|[^\\])+?)\$\$|(?<!(?:^|[^\\])(?:\\\\)*\\)\$((?:\\.|[^\s$\\])(?:(?:\\.|[^$\\\n])*?(?:\\.|[^\s$\\]))?)\$(?!\d)/g;
 
-const SKIPPED_ANCESTORS = "pre,code,script,style,textarea,math,.katex";
+const SKIPPED_ANCESTORS = "pre,code,script,style,textarea,math,svg,.katex";
 
 export function splitMath(text: string): MathPart[] {
   const parts: MathPart[] = [];
@@ -24,10 +25,14 @@ export function splitMath(text: string): MathPart[] {
   return parts;
 }
 
-/** MathML only: it needs no stylesheet or fonts, and survives the sanitizer, which strips `style`. */
+/**
+ * MathML only: it needs no stylesheet or fonts, and survives the sanitizer, which strips `style`.
+ * KaTeX adds no display wrapper in this mode, so display formulas get the one the CSS styles.
+ */
 function mathMarkup(tex: string, display: boolean): string | null {
   try {
-    return katex.renderToString(tex, { output: "mathml", displayMode: display, throwOnError: true, strict: "ignore" });
+    const markup = katex.renderToString(tex, { output: "mathml", displayMode: display, throwOnError: true, strict: "ignore" });
+    return display ? `<span class="katex-display">${markup}</span>` : markup;
   } catch {
     return null;
   }
