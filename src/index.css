@@ -449,3 +449,15 @@ kbd{padding:2px 6px;border:1px solid #33423e;border-radius:4px;background:#1a252
 .storyBundleToggle.collapse{width:100%;min-height:38px;padding:0 14px;border-bottom:1px solid var(--line2);border-radius:0}
 .storyBundle li button:focus-visible,.storyBundleToggle:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
 @media(max-width:700px){.storyBundle li button{min-height:40px}.storyBundleToggle{min-height:40px}}
+
+/* Article code blocks wrap; tables and formulas are styled for reading. */
+.body pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;tab-size:2}
+.body pre code{color:inherit;font:inherit}
+.body table{display:block;width:max-content;max-width:100%;margin:20px 0;overflow-x:auto;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:6px;font-size:.92em;line-height:1.5;font-variant-numeric:tabular-nums}
+.body th,.body td{padding:8px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:normal}
+.body thead th{background:color-mix(in srgb,var(--text) 6%,transparent);font-weight:650;white-space:nowrap}
+.body tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--text) 3%,transparent)}
+.body tbody tr:last-child td{border-bottom:0}
+.body math{font-size:1.08em}
+.body .katex-display{display:block;margin:16px 0;overflow-x:auto;text-align:center}
+.body .katex-display math{display:block math}

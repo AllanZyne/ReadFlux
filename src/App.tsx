@@ -12,7 +12,8 @@ import {
   updateFeedImageLoadingMode,
   type ImageLoadingMode,
 } from "./article-images";
-import { markArticleChanges, titleChanges, type TextPart } from "./article-changes";
+import { renderArticleMath } from "./article-math";
+import { markArticleChanges,titleChanges, type TextPart } from "./article-changes";
 import { articleMediaURL, isWeiboLivePhotoURL, youtubeEmbedURL } from "./article-content";
 import {
   AI_EFFORTS,
@@ -939,7 +940,7 @@ const ArticleBody = memo(function ArticleBody({
   t: TFunction;
 }) {
   const markup = useMemo(() => ({
-    __html: markedHtml ?? safeHtml(content, minifluxURL, imageMode),
+    __html: renderArticleMath(markedHtml ?? safeHtml(content, minifluxURL, imageMode)),
   }), [markedHtml, content, minifluxURL, imageMode]);
   const container = useRef<HTMLDivElement>(null);
 
