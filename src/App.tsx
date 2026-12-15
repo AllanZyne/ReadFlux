@@ -435,7 +435,9 @@ function safeHtml(html: string, minifluxURL: string, imageMode: ImageLoadingMode
       if (!image.classList.contains("articleInlineIcon")) image.classList.add(ARTICLE_IMAGE_PENDING_CLASS);
     }
   });
-  return parsed.body.innerHTML;
+  // Formulas become MathML here, before change marking, which ignores text inside <math>
+  // so an edited formula is never split into raw TeX around a mark.
+  return renderArticleMath(parsed.body.innerHTML);
 }
 
 const ARTICLE_IMAGE_PENDING_CLASS = "articleImagePending";
@@ -940,7 +942,7 @@ const ArticleBody = memo(function ArticleBody({
   t: TFunction;
 }) {
   const markup = useMemo(() => ({
-    __html: renderArticleMath(markedHtml ?? safeHtml(content, minifluxURL, imageMode)),
+    __html: markedHtml ?? safeHtml(content, minifluxURL, imageMode),
   }), [markedHtml, content, minifluxURL, imageMode]);
   const container = useRef<HTMLDivElement>(null);
 

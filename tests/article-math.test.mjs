@@ -12,6 +12,13 @@ test("splits inline and display formulas out of text", () => {
   assert.deepEqual(splitMath("容忍的最大预测误差为 $\\Delta$，那么"), [text("容忍的最大预测误差为 "), math("\\Delta"), text("，那么")]);
 });
 
+test("an escaped dollar sign does not end or start a formula", () => {
+  assert.deepEqual(splitMath("$\\text{\\$}$ ok"), [math("\\text{\\$}"), text(" ok")]);
+  assert.deepEqual(splitMath("$$ a \\$ b $$"), [math("a \\$ b", true)]);
+  assert.deepEqual(splitMath("pay \\$5 or \\$6 now"), [text("pay \\$5 or \\$6 now")]);
+  assert.deepEqual(splitMath("$a\\\\$ b"), [math("a\\\\"), text(" b")]);
+});
+
 test("leaves prices and lone dollar signs as text", () => {
   assert.deepEqual(splitMath("costs $5 and $10 today"), [text("costs $5 and $10 today")]);
   assert.deepEqual(splitMath("a $ b"), [text("a $ b")]);

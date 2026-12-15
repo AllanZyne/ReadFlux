@@ -118,6 +118,8 @@ The primary product contract is:
 - `src/article-math.ts`: renders `$…$` and `$$…$$` in sanitized article HTML as
   MathML with KaTeX (MathML output only: no fonts or stylesheet, and the
   sanitizer strips `style`). Code and TeX that fails to parse stay as written.
+  `safeHtml` applies it before change marking, which ignores text inside
+  `<math>`: an edited formula shows its current version without a mark.
 - `src/today-layout.ts`: pure layout of a sorted list into time tier headers,
   cards, and per-feed bundles.
 - `public/readflux-read-later.xml`: the empty Atom file the Read later feed

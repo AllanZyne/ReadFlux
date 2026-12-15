@@ -4,8 +4,9 @@ import katex from "katex";
 export type MathPart = { kind: "text"; text: string } | { kind: "math"; tex: string; display: boolean };
 
 // `$$ … $$`, or `$ … $` with no space inside the delimiters and no digit right after the
-// closing one, so prices such as "$5 and $10" stay text.
-const MATH_PATTERN = /\$\$([\s\S]+?)\$\$|\$([^\s$](?:[^$\n]*?[^\s$])?)\$(?!\d)/g;
+// closing one, so prices such as "$5 and $10" stay text. A backslash escapes the next
+// character: `\$` neither opens nor closes a formula, and `\\$` does close one.
+const MATH_PATTERN = /(?<!\\)\$\$((?:\\[\s\S]|[^\\])+?)\$\$|(?<!\\)\$((?:\\.|[^\s$\\])(?:(?:\\.|[^$\\\n])*?(?:\\.|[^\s$\\]))?)\$(?!\d)/g;
 
 const SKIPPED_ANCESTORS = "pre,code,script,style,textarea,math,.katex";
 
